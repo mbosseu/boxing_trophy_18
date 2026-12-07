@@ -519,7 +519,7 @@ function initForm() {
     if (!field.value.trim() || age == null || age > 100) {
       message = 'Veuillez saisir une date de naissance valide';
     } else if (age < MIN_AGE) {
-      message = 'Le Boxing Trophy est réservé aux majeurs : il faut avoir 18 ans le jour du gala (12 décembre 2026).';
+      message = 'Le Boxing Center Trophy est réservé aux majeurs : il faut avoir 18 ans le jour de l’événement (12 décembre 2026).';
     }
     if (message) {
       field.classList.add('error');
