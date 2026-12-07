@@ -1,6 +1,6 @@
 /**
- * Paiement de la cotisation annuelle Trophy (50 EUR) — encaissé par Noble Art Portésien.
- * (Produit boutique historique « licence-loisirs-trophy », inchangé.)
+ * Paiement des frais de participation Trophy (50 EUR, saison 2026-2027) — encaissé par Noble Art Portésien.
+ * Produit boutique historique « licence-loisirs-trophy », inchangé.
  *
  * Utilise les API existantes de la boutique Boxing Center, sans la modifier :
  *   1. POST /api/orders/draft       → dossier « licence-loisirs-trophy », salle Portet
@@ -12,6 +12,9 @@
  *
  * Appel côté serveur : les API de la boutique n'acceptent pas les appels d'un autre site.
  */
+const { adminClient } = require('../../lib/supabase-admin');
+const { savePending } = require('../../lib/fiche-saison');
+
 const BOUTIQUE_URL = String(process.env.BOUTIQUE_URL || 'https://boutique.boxingcenter.fr').replace(/\/$/, '');
 const PRODUCT_ID = 'licence-loisirs-trophy';
 const GYM = 'portet'; // salle Portet = compte PayPal Noble Art Portésien côté boutique
@@ -56,7 +59,7 @@ function validate(body) {
   if (!/^0[67]\d{8}$/.test(data.phone)) errors.push('Téléphone mobile français requis (06 ou 07)');
   const age = ageFrom(data.birthdate);
   if (age == null) errors.push('Date de naissance invalide');
-  else if (age < ADULT_MIN_AGE) errors.push('Le Trophy est réservé aux majeurs (18 ans et plus)');
+  else if (age < ADULT_MIN_AGE) errors.push('Les frais de participation sont réservés aux majeurs (18 ans et plus)');
   return { data, errors };
 }
 
@@ -119,7 +122,7 @@ async function createCheckout(data) {
       return [200, { ok: true, url: pay.json.url, order_id: draft.json.order_id, access_token: draft.json.access_token }];
     }
     if (pay.json.mode === 'already_paid') {
-      return [409, { ok: false, error: 'Cette cotisation est déjà payée.' }];
+      return [409, { ok: false, error: 'Ces frais sont déjà payés.' }];
     }
     return [502, {
       ok: false,
@@ -159,7 +162,28 @@ module.exports = async function handler(req, res) {
   if (errors.length) return res.status(400).json({ ok: false, errors });
 
   const out = await createCheckout(data);
-  if (out[1].ok) return res.status(200).json({ ok: true, url: out[1].url });
+  if (out[1].ok) {
+    const supabase = adminClient();
+    if (supabase) {
+      try {
+        await savePending(supabase, {
+          order_id: out[1].order_id,
+          access_token: out[1].access_token,
+          prenom: data.first_name,
+          nom: data.last_name,
+          email: data.email,
+          phone: data.phone,
+          date_naissance: data.birthdate,
+        });
+      } catch (e) { /* la confirmation retentera avec le jeton renvoyé au navigateur */ }
+    }
+    return res.status(200).json({
+      ok: true,
+      url: out[1].url,
+      order_id: out[1].order_id,
+      access_token: out[1].access_token,
+    });
+  }
   return res.status(out[0]).json(out[1]);
 };
 

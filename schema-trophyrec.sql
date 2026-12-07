@@ -116,3 +116,50 @@ grant select (id, slug, prenom, nom, alias, photo_url, height_cm, stance, gym_id
 revoke update on trophyrec_fighters from anon, authenticated;
 grant update (prenom, nom, alias, height_cm, stance, gym_id, gym_other, coach_id, photo_url, updated_at)
   on trophyrec_fighters to authenticated;
+
+-- ─── Frais de participation saison 2026-2027 (50 EUR), plus de numero de licence ───
+alter table trophyrec_fighters add column if not exists date_naissance text;
+alter table trophyrec_fighters add column if not exists frais_saison boolean not null default false;
+alter table trophyrec_fighters add column if not exists discipline text;
+alter table trophyrec_fighters add column if not exists categorie_poids text;
+
+-- La date de naissance reste cote service role (verif de fiche). Le statut frais est lisible par le compte connecte.
+grant select (discipline, categorie_poids) on trophyrec_fighters to anon, authenticated;
+grant select (frais_saison) on trophyrec_fighters to authenticated;
+grant update (discipline, categorie_poids) on trophyrec_fighters to authenticated;
+
+-- Point de depart : les inscriptions deja marquees payees 50 EUR. Un numero de licence seul ne coche pas.
+update trophyrec_fighters f
+set date_naissance = coalesce(nullif(f.date_naissance, ''), r."dateNaissance"),
+    updated_at = now()
+from registrations r
+where f.email is not null
+  and r.email is not null
+  and lower(f.email) = lower(r.email)
+  and coalesce(r."dateNaissance", '') <> ''
+  and coalesce(f.date_naissance, '') = '';
+
+update trophyrec_fighters f
+set frais_saison = true,
+    licence_gate = coalesce(f.licence_gate, 'paid_50'),
+    date_naissance = coalesce(nullif(f.date_naissance, ''), r."dateNaissance"),
+    updated_at = now()
+from registrations r
+where f.email is not null
+  and r.email is not null
+  and lower(f.email) = lower(r.email)
+  and r."licenceGate" = 'paid_50';
+
+-- Commande boutique en attente de confirmation (jeton PayPal, jamais public).
+create table if not exists trophy_frais_pending (
+  order_id text primary key,
+  access_token text not null,
+  prenom text,
+  nom text,
+  email text,
+  phone text,
+  date_naissance text,
+  created_at timestamptz not null default now(),
+  deleted_at timestamptz
+);
+alter table trophy_frais_pending enable row level security;

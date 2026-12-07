@@ -29,6 +29,7 @@ const { archiveAndSoftDelete, excludeDeleted } = require('../../lib/soft-delete'
 const { sendEmailViaBrevo, isConfigured } = require('../../lib/brevo-send');
 const TR = require('../../trophyrec.js');
 const participant = require('../_lib/participant');
+const fiche = require('../../lib/fiche-saison');
 
 const BAN_FOREVER = '876000h';
 const LICENCE_RE = /^\d{6,7}$/;
@@ -168,7 +169,7 @@ async function sendCredentials(email, password, prenom) {
     '<tr><td style="padding:10px 12px;border:1px solid #3a2a20;color:#9a8f88">Mot de passe</td><td style="padding:10px 12px;border:1px solid #3a2a20;color:#fff;font-family:monospace;font-size:17px"><b>' + esc(password) + '</b></td></tr></table>' +
     button(link, 'Ouvrir mon espace') +
     '<p style="line-height:1.6;color:#e7dfd9">Change ce mot de passe dès ta première connexion (rubrique « Mot de passe » de ton espace).</p>' +
-    '<p style="line-height:1.6;color:#9a8f88;font-size:13px">Ton numéro de licence est vérifié par l\'organisation. Une licence fausse entraîne la fermeture du compte et la sortie du Trophy.</p>');
+    '<p style="line-height:1.6;color:#9a8f88;font-size:13px">Les frais de participation de la saison sont suivis par l\'organisation.</p>');
   const text = 'Tes accès TrophyRec\nIdentifiant : ' + email + '\nMot de passe : ' + password + '\nConnexion : ' + link + '\nChange ce mot de passe dès ta première connexion.';
   await sendEmailViaBrevo({ to: email, subject: 'Tes accès TrophyRec — Boxing Trophy 20', html: html, text: text });
   return { sent: true };
@@ -468,6 +469,22 @@ async function actUpdateProfile(supabase, body) {
     if (h !== null && (!(h >= 120) || !(h <= 230))) return [400, { error: 'Taille entre 120 et 230 cm' }];
     patch.height_cm = h;
   }
+  if ('date_naissance' in body) {
+    const d = String(body.date_naissance || '').trim();
+    if (d && !/^\d{4}-\d{2}-\d{2}$/.test(d)) return [400, { error: 'Date de naissance au format AAAA-MM-JJ' }];
+    patch.date_naissance = d || null;
+  }
+  if ('frais_saison' in body) patch.frais_saison = body.frais_saison === true || body.frais_saison === 'true' || body.frais_saison === 1;
+  if ('discipline' in body) {
+    const d = String(body.discipline || '').trim();
+    if (d && fiche.DISCIPLINES.indexOf(d) < 0) return [400, { error: 'Discipline inconnue' }];
+    patch.discipline = d || null;
+  }
+  if ('categorie_poids' in body) {
+    const p = String(body.categorie_poids || '').trim();
+    if (p && fiche.POIDS.indexOf(p) < 0) return [400, { error: 'Catégorie de poids inconnue' }];
+    patch.categorie_poids = p || null;
+  }
   if ('numero_licence' in body) {
     const n = String(body.numero_licence || '').replace(/\D/g, '');
     if (n && !LICENCE_RE.test(n)) return [400, { error: 'Numéro de licence : 6 ou 7 chiffres' }];
@@ -507,8 +524,26 @@ async function actDelete(supabase, body) {
   return [200, { ok: true, kept: true }];
 }
 
-// Inscription Trophy 20 (charte) : identification, cotisation, certificat medical, confirmation.
-const PUBLIC = Object.assign({ provision: actProvision, forgot: actForgot }, participant.publicActions({ provision: actProvision }));
+async function actSetFrais(supabase, body) {
+  const f = await fighterById(supabase, body.id);
+  if (!f) return [404, { error: 'Fiche introuvable' }];
+  const on = body.frais_saison === true || body.frais_saison === 'true' || body.frais_saison === 1 || body.frais_saison === '1';
+  const up = await supabase.from('trophyrec_fighters').update({
+    frais_saison: on,
+    licence_gate: on ? (f.licence_gate || 'paid_50') : f.licence_gate,
+    updated_at: new Date().toISOString(),
+  }).eq('id', f.id);
+  if (up.error) throw up.error;
+  return [200, { ok: true, frais_saison: on }];
+}
+
+const PUBLIC = Object.assign({
+  provision: actProvision,
+  forgot: actForgot,
+  lookup_fiche: fiche.lookupFiche,
+  save_choice: fiche.saveChoice,
+  confirm_paid: fiche.confirmPaid,
+}, participant.publicActions({ provision: actProvision }));
 const ADMIN = {
   admin_login: async function () { return [200, { ok: true }]; },
   list: actList,
@@ -520,6 +555,7 @@ const ADMIN = {
   resend: actResend,
   delete: actDelete,
   update_profile: actUpdateProfile,
+  set_frais: actSetFrais,
   welcome: actWelcome,
   certificat_url: participant.adminActions.certificat_url
 };

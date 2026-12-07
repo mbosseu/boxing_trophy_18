@@ -141,8 +141,10 @@
     var claimed = await claim();
     var COLS = 'id,slug,prenom,nom,alias,photo_url,height_cm,stance,gym_id,gym_other,coach_id,sexe,user_id';
     var COLS_STATUS = COLS + ',account_status,licence_status,licence_gate';
+    var COLS_FEE = COLS_STATUS + ',frais_saison,discipline,categorie_poids';
     async function loadFighter() {
-      var q = await sb.from('trophyrec_fighters').select(COLS_STATUS).eq('user_id', sess.user.id).maybeSingle();
+      var q = await sb.from('trophyrec_fighters').select(COLS_FEE).eq('user_id', sess.user.id).maybeSingle();
+      if (q.error) q = await sb.from('trophyrec_fighters').select(COLS_STATUS).eq('user_id', sess.user.id).maybeSingle();
       if (q.error) q = await sb.from('trophyrec_fighters').select(COLS).eq('user_id', sess.user.id).maybeSingle();
       return q;
     }
@@ -154,16 +156,22 @@
       return;
     }
     var licEl = document.getElementById('accLicence');
-    if (licEl && fighter && fighter.licence_status) {
-      var lic = {
-        a_verifier: ['Licence en cours de vérification', ''],
-        verifiee: ['Licence vérifiée', 'ok'],
-        refusee: ['Licence refusée', 'ko']
-      }[fighter.licence_status];
-      if (lic) {
-        licEl.textContent = (fighter.licence_gate === 'paid_50' ? 'Cotisation 50 € · ' : '') + lic[0];
-        licEl.className = 'tr-licence ' + lic[1];
+    if (licEl && fighter) {
+      if (fighter.frais_saison) {
+        licEl.textContent = 'Frais de participation 2026-2027 : payés';
+        licEl.className = 'tr-licence ok';
         licEl.hidden = false;
+      } else if (fighter.licence_status) {
+        var lic = {
+          a_verifier: ['Frais de participation pas encore confirmés', ''],
+          verifiee: ['Fiche vérifiée', 'ok'],
+          refusee: ['Fiche refusée', 'ko']
+        }[fighter.licence_status];
+        if (lic) {
+          licEl.textContent = lic[0];
+          licEl.className = 'tr-licence ' + lic[1];
+          licEl.hidden = false;
+        }
       }
     }
     if (!fighter) {
@@ -182,6 +190,10 @@
       if (!f) return;
       document.getElementById('prenom').value = f.prenom || '';
       document.getElementById('nom').value = f.nom || '';
+      var disc = document.getElementById('discipline');
+      var poids = document.getElementById('categorie_poids');
+      if (disc) disc.value = f.discipline || '';
+      if (poids) poids.value = f.categorie_poids || '';
       document.getElementById('alias').value = f.alias || '';
       document.getElementById('height_cm').value = f.height_cm || '';
       document.getElementById('photo_url').value = f.photo_url || '';
@@ -257,6 +269,10 @@
         photo_url: document.getElementById('photo_url').value.trim() || null,
         updated_at: new Date().toISOString()
       };
+      if (fighter && Object.prototype.hasOwnProperty.call(fighter, 'discipline')) {
+        payload.discipline = document.getElementById('discipline').value || null;
+        payload.categorie_poids = document.getElementById('categorie_poids').value || null;
+      }
       var up = await sb.from('trophyrec_fighters').update(payload).eq('id', fighter.id).eq('user_id', sess.user.id);
       if (up.error) return msg(saveMsg, up.error.message);
       msg(saveMsg, 'Profil enregistré.', true);

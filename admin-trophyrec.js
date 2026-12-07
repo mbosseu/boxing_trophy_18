@@ -83,25 +83,22 @@
       d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
   }
 
-  /* Saison sportive septembre -> août (même règle que le serveur) */
-  function currentSeason() {
-    var d = new Date(), y = d.getFullYear();
-    return d.getMonth() >= 8 ? y + '-' + (y + 1) : (y - 1) + '-' + y;
+  function fraisCell(a) {
+    if (a.frais_saison) {
+      return '<span class="badge badge-success">Payés</span> ' +
+        '<button type="button" class="btn btn-ghost btn-sm" data-acc="set_frais" data-frais="0" data-id="' + esc(a.id) + '">Retirer</button>';
+    }
+    return '<span class="badge badge-warning">Pas payés</span> ' +
+      '<button type="button" class="btn btn-primary btn-sm" data-acc="set_frais" data-frais="1" data-id="' + esc(a.id) + '">Marquer payés</button>';
   }
 
-  /* Charte Trophy 20 : cotisation annuelle + certificat médical (fichier privé, lien temporaire) */
-  function dossierCell(a) {
-    var cot = a.cotisation_season === currentSeason()
-      ? '<span class="badge badge-success">Cotisation ' + esc(a.cotisation_season) + '</span>'
-      : '<span class="badge badge-warning">Cotisation à régler</span>';
-    var cert = a.certificat_path
-      ? '<span class="badge badge-success">Certificat</span> <button type="button" class="btn btn-ghost btn-sm" data-cert="' + esc(a.id) + '" title="Ouvrir le certificat (lien valable 5 min)" style="padding:4px 8px;min-height:0;">Voir</button>' +
-        (a.certificat_at ? '<div style="font-size:12px;color:var(--text-dim);margin-top:4px;">Déposé le ' + fmtDate(a.certificat_at) + '</div>' : '')
-      : '<span class="badge">Certificat absent</span>';
-    var lic = a.numero_licence
-      ? '<div style="font-size:12px;color:var(--text-dim);margin-top:6px;">Licence ' + esc(a.numero_licence) + ' <button type="button" class="btn btn-ghost btn-sm" data-copy="' + esc(a.numero_licence) + '" style="padding:2px 6px;min-height:0;">Copier</button></div>'
-      : '';
-    return '<div style="display:flex;flex-direction:column;gap:6px;align-items:flex-start;">' + cot + '<div>' + cert + '</div></div>' + lic;
+  function licenceCell(a) {
+    if (a.licence_gate === 'paid_50') return '<span class="badge badge-info">Frais 50 €</span>';
+    if (a.numero_licence) {
+      return '<span style="font-family:monospace;font-size:14px;">' + esc(a.numero_licence) + '</span>' +
+        ' <button type="button" class="btn btn-ghost btn-sm" data-copy="' + esc(a.numero_licence) + '" title="Copier le numéro" style="padding:4px 8px;min-height:0;">Copier</button>';
+    }
+    return '<span style="color:var(--text-dim)">Non renseignée</span>';
   }
 
   function verifCell(a) {
@@ -155,7 +152,7 @@
     var tb = document.getElementById('trAccBody');
     if (!tb) return;
     if (!window.__trAccountsLoaded) {
-      tb.innerHTML = '<tr><td colspan="5" style="color:var(--text-dim)">Comptes indisponibles : verifiez SUPABASE_SERVICE_ROLE_KEY, SUPER_ADMIN_EMAIL / SUPER_ADMIN_PASSWORD et SESSION_SECRET sur Vercel, et passez le SQL de schema-trophyrec.sql.</td></tr>';
+      tb.innerHTML = '<tr><td colspan="6" style="color:var(--text-dim)">Comptes indisponibles : verifiez SUPABASE_SERVICE_ROLE_KEY, SUPER_ADMIN_EMAIL / SUPER_ADMIN_PASSWORD et SESSION_SECRET sur Vercel, et passez le SQL de schema-trophyrec.sql.</td></tr>';
       return;
     }
     var all = window.__trFighters || [];
@@ -174,7 +171,7 @@
     }
     var list = all.filter(matchFilter);
     if (!list.length) {
-      tb.innerHTML = '<tr><td colspan="5" style="color:var(--text-dim)">Aucun compte dans ce filtre.</td></tr>';
+      tb.innerHTML = '<tr><td colspan="6" style="color:var(--text-dim)">Aucun compte dans ce filtre.</td></tr>';
       return;
     }
     tb.innerHTML = list.map(function (a) {
@@ -182,7 +179,7 @@
       return '<tr><td><strong>' + esc(name) + '</strong>' + (a.alias ? ' <span style="color:var(--text-dim)">« ' + esc(a.alias) + ' »</span>' : '') +
         '<div style="font-size:12px;color:var(--text-dim);">' + esc(a.email || 'pas d\'e-mail') + '</div>' +
         (a.slug ? '<a href="/boxeur/' + encodeURIComponent(a.slug) + '" target="_blank" rel="noopener" style="font-size:12px;">Voir la fiche</a>' : '') + '</td>' +
-        '<td>' + dossierCell(a) + '</td><td>' + verifCell(a) + '</td><td>' + accountCell(a) + '</td><td>' + actionsCell(a) + '</td></tr>';
+        '<td>' + fraisCell(a) + '</td><td>' + licenceCell(a) + '</td><td>' + verifCell(a) + '</td><td>' + accountCell(a) + '</td><td>' + actionsCell(a) + '</td></tr>';
     }).join('');
   }
 
@@ -200,6 +197,7 @@
     var info = { name: ((acc.prenom || '') + ' ' + (acc.nom || '')).trim() || 'ce combattant', email: acc.email || '' };
     if (CONFIRM[act] && !confirm(CONFIRM[act](info))) return;
     var body = { action: act, id: id };
+    if (act === 'set_frais') body.frais_saison = btn.getAttribute('data-frais') === '1';
     if (act === 'close' || act === 'refuse_licence') {
       var reason = prompt('Raison (visible dans le mail envoyé au combattant, facultatif) :', act === 'refuse_licence' ? 'Numéro de licence non valide' : '');
       if (reason === null) return;
@@ -210,6 +208,7 @@
     try {
       var r = await api('/api/trophyrec/accounts', body);
       var done = {
+        set_frais: body.frais_saison ? 'Frais 50 € cochés pour ' + info.name + '.' : 'Frais 50 € retirés pour ' + info.name + '.',
         verify_licence: 'Licence validée pour ' + info.name + '.',
         refuse_licence: 'Licence refusée, compte de ' + info.name + ' fermé.',
         close: 'Compte de ' + info.name + ' fermé.',
@@ -411,6 +410,8 @@
     set('trEdId', f.id); set('trEdPrenom', f.prenom); set('trEdNom', f.nom); set('trEdAlias', f.alias);
     set('trEdSexe', f.sexe || ''); set('trEdGym', f.gym_id || 'autre'); set('trEdGymOther', f.gym_other);
     set('trEdStance', f.stance || ''); set('trEdHeight', f.height_cm); set('trEdLicence', f.numero_licence); set('trEdPhoto', f.photo_url);
+    set('trEdNaissance', f.date_naissance || ''); set('trEdFrais', f.frais_saison ? '1' : '0');
+    set('trEdDiscipline', f.discipline || ''); set('trEdPoids', f.categorie_poids || '');
     var coach = document.getElementById('trEdCoach');
     coach.innerHTML = '<option value="">Aucun</option>' + (window.__trCoaches || []).filter(function (c) { return c.active !== false || c.id === f.coach_id; }).map(function (c) {
       return '<option value="' + esc(c.id) + '">' + esc(c.name) + ' · ' + esc(GYM_SHORT[c.gym_id] || '') + '</option>';
@@ -447,7 +448,9 @@
         await api('/api/trophyrec/accounts', {
           action: 'update_profile', id: v('trEdId'), prenom: v('trEdPrenom'), nom: v('trEdNom'), alias: v('trEdAlias'),
           sexe: v('trEdSexe'), gym_id: v('trEdGym'), gym_other: v('trEdGymOther'), coach_id: v('trEdCoach'),
-          stance: v('trEdStance'), height_cm: v('trEdHeight'), numero_licence: v('trEdLicence'), photo_url: v('trEdPhoto')
+          stance: v('trEdStance'), height_cm: v('trEdHeight'), numero_licence: v('trEdLicence'), photo_url: v('trEdPhoto'),
+          date_naissance: v('trEdNaissance'), frais_saison: v('trEdFrais') === '1',
+          discipline: v('trEdDiscipline'), categorie_poids: v('trEdPoids')
         });
         dlg.close();
         setAccStatus('Fiche de ' + v('trEdPrenom') + ' ' + v('trEdNom') + ' mise à jour. TrophyRec est à jour.');

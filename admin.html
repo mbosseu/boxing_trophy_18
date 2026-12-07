@@ -359,7 +359,7 @@
             <p id="trAdminStatus" style="font-size:13px;color:var(--text-dim);margin-bottom:16px;"></p>
             <div class="card" style="margin-bottom:16px;padding:16px;" id="trAccountsCard">
                 <h3>Comptes combattants</h3>
-                <p style="font-size:13px;color:var(--text-dim);">Chaque inscrit avec licence (6-7 chiffres) ou cotisation 50&nbsp;€ reçoit son identifiant et un mot de passe provisoire par mail. Ici on vérifie la licence sur le site FFBoxe, on valide ou on refuse, on ferme, on réactive, on supprime ou on crée un compte.</p>
+                <p style="font-size:13px;color:var(--text-dim);">Coche « Frais 50 € » pour les boxeurs qui ont vraiment payé la saison 2026-2027. Sans cette case, « Vérifier ma fiche » les envoie au paiement. Le numéro de licence ne débloque plus l'inscription.</p>
                 <div class="stats-grid" id="trAccStats" style="margin:14px 0;"></div>
                 <div class="filters-bar" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px;">
                     <button type="button" class="match-filter-btn is-active" data-accf="all">Tous</button>
@@ -372,8 +372,8 @@
                 </div>
                 <div class="table-wrapper">
                     <table class="data-table">
-                        <thead><tr><th>Combattant</th><th>Cotisation · Certificat</th><th>Vérification</th><th>Compte</th><th>Actions</th></tr></thead>
-                        <tbody id="trAccBody"><tr><td colspan="5" style="color:var(--text-dim)">Ouvrez l'onglet pour charger les comptes.</td></tr></tbody>
+                        <thead><tr><th>Combattant</th><th>Frais 50 €</th><th>Licence</th><th>Vérification</th><th>Compte</th><th>Actions</th></tr></thead>
+                        <tbody id="trAccBody"><tr><td colspan="6" style="color:var(--text-dim)">Ouvrez l'onglet pour charger les comptes.</td></tr></tbody>
                     </table>
                 </div>
                 <details style="margin-top:16px;">
@@ -513,6 +513,25 @@
                         <select id="trEdStance" class="form-select"><option value="">Non précisée</option><option value="orthodoxe">Droitier</option><option value="southpaw">Gaucher</option></select>
                     </label>
                     <label>Taille (cm) <input id="trEdHeight" type="number" min="120" max="230" class="form-input"></label>
+                    <label>Date de naissance <input id="trEdNaissance" type="date" class="form-input"></label>
+                    <label>Frais 50 € saison
+                        <select id="trEdFrais" class="form-select"><option value="0">Pas payés</option><option value="1">Payés</option></select>
+                    </label>
+                    <label>Discipline
+                        <select id="trEdDiscipline" class="form-select"><option value="">Non précisée</option><option value="Boxe Anglaise">Boxe anglaise</option><option value="Pied-Poing">Pied-poing</option></select>
+                    </label>
+                    <label>Poids
+                        <select id="trEdPoids" class="form-select">
+                            <option value="">Non précisé</option>
+                            <option value="-60kg">Moins de 60 kg</option>
+                            <option value="-64kg">60 – 64 kg</option>
+                            <option value="-69kg">64 – 69 kg</option>
+                            <option value="-75kg">69 – 75 kg</option>
+                            <option value="-81kg">75 – 81 kg</option>
+                            <option value="-91kg">81 – 91 kg</option>
+                            <option value="+91kg">Plus de 91 kg</option>
+                        </select>
+                    </label>
                     <label>N° de licence <input id="trEdLicence" class="form-input" inputmode="numeric" maxlength="7"></label>
                     <label style="grid-column:1/-1;">Photo (lien https)
                         <input id="trEdPhoto" class="form-input" placeholder="https://">

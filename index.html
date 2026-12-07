@@ -199,6 +199,7 @@ html,body{overflow-x:hidden}
   <!-- Ordinateur : liens directement dans l'en-tête -->
   <nav class="top-links" aria-label="Navigation">
     <a href="#infos-cles">La soirée</a>
+
     <a href="#licence">Inscription</a>
     <a href="/classement">TrophyRec</a>
     <a href="#licence" class="nav-cta">Participer</a>
@@ -429,122 +430,93 @@ html,body{overflow-x:hidden}
     </div>
   </section>
 
-  <!-- 09 · Identification (charte Trophy 20 : nom, prénom, date de naissance → fiche TrophyRec, cotisation, certificat) -->
+  <!-- 09 · Frais de participation -->
   <section class="g-panel" id="licence">
     <div class="g-licence">
       <div class="reveal">
         <p class="g-cap">Etape 1</p>
-        <h2 class="g-title">Je souhaite participer au <span class="g-gold">Trophy 20</span></h2>
-        <p class="g-lead">Indique ton nom, ton prénom et ta date de naissance. On retrouve ta fiche TrophyRec et on vérifie ta cotisation annuelle au Trophy.</p>
-        <div class="licence-gate" id="idCard">
-          <form id="idForm" novalidate>
-            <div class="form-row">
-              <div class="form-group">
-                <label class="form-label" for="idNom">Nom <span class="required">*</span></label>
-                <input type="text" class="form-input" id="idNom" autocomplete="family-name" maxlength="60" required>
-              </div>
-              <div class="form-group">
-                <label class="form-label" for="idPrenom">Prénom <span class="required">*</span></label>
-                <input type="text" class="form-input" id="idPrenom" autocomplete="given-name" maxlength="60" required>
-              </div>
+        <h2 class="g-title">Je participe aux <span class="g-gold">Trophy</span></h2>
+        <p class="g-lead">Nom, prénom, date de naissance. On regarde si tu as déjà réglé les frais de participation de la saison 2026-2027.</p>
+
+        <div id="ficheVerify">
+          <div class="form-row">
+            <div class="form-group">
+              <label class="form-label" for="fichePrenom">Prénom <span class="required">*</span></label>
+              <input type="text" class="form-input" id="fichePrenom" autocomplete="given-name" maxlength="60" required>
             </div>
             <div class="form-group">
-              <label class="form-label" for="idNaissance">Date de naissance <span class="required">*</span></label>
-              <input type="date" class="form-input" id="idNaissance" autocomplete="bday" max="2008-12-12" required>
-              <p class="licence-help">Inscription réservée aux majeurs (18 ans le jour de l'événement).</p>
-            </div>
-            <div class="form-error" id="id-error" role="alert"></div>
-            <div class="g-actions">
-              <button type="submit" class="btn btn-primary" id="idCheckBtn">Vérifier ma fiche</button>
-            </div>
-          </form>
-
-          <div class="id-result" id="idResult" hidden>
-            <p class="id-hello" id="idHello"></p>
-            <ul class="id-checks">
-              <li id="chkFiche"><span class="id-dot"></span><b>Fiche TrophyRec</b><small></small></li>
-              <li id="chkCotisation"><span class="id-dot"></span><b>Cotisation annuelle</b><small></small></li>
-              <li id="chkCertificat"><span class="id-dot"></span><b>Certificat médical</b><small></small></li>
-            </ul>
-
-            <div class="already-registered" id="idAlready" hidden role="status">
-              <p><strong>Vous êtes déjà enregistré. Félicitations, votre inscription est validée&nbsp;!</strong></p>
-              <p>Ton espace participant : <a href="/connexion">connexion</a> avec l'e-mail de ton inscription (« Mot de passe oublié » si besoin).</p>
-            </div>
-
-            <!-- Cotisation non payée : 50 € via PayPal du club Noble Art Portésien (boutique Boxing Center, salle Portet) -->
-            <div class="licence-gate-panel" id="idPay">
-              <p class="g-note">Cotisation annuelle au Trophy : <b>50&nbsp;€</b>, payée une fois pour la saison. Elle reste valable pour tes prochaines inscriptions de l'année.</p>
-              <div class="form-row">
-                <div class="form-group">
-                  <label class="form-label" for="payEmail">E-mail <span class="required">*</span></label>
-                  <input type="email" class="form-input" id="payEmail" autocomplete="email" maxlength="120" placeholder="exemple@mail.com">
-                </div>
-                <div class="form-group">
-                  <label class="form-label" for="payTel">Téléphone mobile <span class="required">*</span></label>
-                  <input type="tel" class="form-input" id="payTel" autocomplete="tel" maxlength="20" placeholder="06 12 34 56 78">
-                </div>
-              </div>
-              <div class="form-error" id="pay-error" role="alert"></div>
-              <div class="g-actions">
-                <span class="g-price">50 €</span>
-                <button type="button" class="btn btn-primary" id="payBtn">Payer ma cotisation</button>
-              </div>
-            </div>
-
-            <div class="licence-gate-panel" id="idContinue">
-              <div class="g-actions">
-                <button type="button" class="btn btn-primary" id="idContinueBtn">Continuer l'inscription</button>
-              </div>
-            </div>
-
-            <p class="id-reset"><button type="button" class="btn btn-link" id="idResetBtn">Ce n'est pas moi · recommencer</button></p>
-          </div>
-        </div>
-      </div>
-      <!-- Le pass participant : il se valide pendant l'identification (cotisation, certificat) -->
-      <div class="pass reveal" id="fightPass" data-state="idle" aria-hidden="true">
-        <div class="pass-aura"></div>
-        <div class="pass-tilt">
-          <div class="pass-card">
-            <div class="pass-edge"></div>
-            <div class="pass-face pass-front">
-              <div class="pf-bg"></div>
-              <div class="pf-window"><span class="pf-window-light"></span><span class="pf-ring" aria-hidden="true"><i></i><i></i><i></i><b></b></span></div>
-              <div class="pf-fighter"><img src="image/night/pass-fighter.webp?v=2" alt="" width="720" height="652" decoding="async" fetchpriority="low"></div>
-              <div class="pf-top"><span class="pf-k"><i></i>Fight pass</span><img class="pf-bc" src="image/night/logo-bc.webp" alt="" width="330" height="160" loading="lazy"></div>
-              <div class="pf-title"><span class="pf-chrome">Trophy</span><span class="pf-20">20</span></div>
-              <span class="pf-seal"><b>20</b></span>
-              <div class="pf-num"><small>Cotisation</small><span class="pf-digits" data-pass-digits><i>–</i><i>–</i><i>–</i><i>–</i><i>–</i><i>–</i><i>–</i></span></div>
-              <div class="pf-meta"><span>Anglaise · Pieds-poings</span><span>12 · 12 · 2026</span></div>
-              <div class="pf-stamp"><b>Validée</b><small>Prêt pour le ring</small></div>
-              <div class="pf-sec"></div>
-              <div class="pf-holo"></div>
-              <div class="pf-glare"></div>
-            </div>
-            <div class="pass-face pass-back">
-              <div class="pf-bg pb-bg"></div>
-              <span class="pb-stripe"></span>
-              <div class="pf-top"><span class="pf-k"><i></i>Fight pass · verso</span><img class="pf-bc" src="image/night/logo-bc.webp" alt="" width="330" height="160" loading="lazy"></div>
-              <div class="pb-title"><span class="pf-chrome">Cotisation</span><span class="pb-red">annuelle</span></div>
-              <div class="pb-price"><span>50</span><small>€</small></div>
-              <ol class="pb-steps"><li>Identification</li><li>Cotisation 50 €</li><li>Certificat médical</li><li>Inscription validée</li></ol>
-              <div class="pf-meta"><span>Saison 2026-2027</span><span>Trophy 20</span></div>
-              <div class="pf-stamp pb-stamp"><b>Réglée</b><small>Inscription ouverte</small></div>
-              <div class="pf-sec"></div>
-              <div class="pf-holo"></div>
-              <div class="pf-glare"></div>
+              <label class="form-label" for="ficheNom">Nom <span class="required">*</span></label>
+              <input type="text" class="form-input" id="ficheNom" autocomplete="family-name" maxlength="60" required>
             </div>
           </div>
+          <div class="form-group">
+            <label class="form-label" for="ficheNaissance">Date de naissance <span class="required">*</span></label>
+            <input type="date" class="form-input" id="ficheNaissance" autocomplete="bday" required>
+            <p class="licence-help">Réservé aux majeurs.</p>
+          </div>
+          <div class="form-error" id="ficheMsg" role="alert"></div>
+          <div class="g-actions">
+            <button type="button" class="btn btn-primary" id="ficheVerifyBtn">Vérifier ma fiche</button>
+          </div>
         </div>
-        <div class="pass-floor"></div>
-        <div class="pass-burst"></div>
+
+        <div id="ficheChoice" hidden>
+          <p class="g-note">Tes frais de participation sont déjà réglés. Choisis ta discipline et ton poids : c'est enregistré sur ton compte, puis tu arrives sur ton espace.</p>
+          <input type="hidden" id="ficheToken" value="">
+          <div class="form-row">
+            <div class="form-group">
+              <label class="form-label" for="ficheDiscipline">Discipline <span class="required">*</span></label>
+              <select class="form-select" id="ficheDiscipline">
+                <option value="">Sélectionner</option>
+                <option value="Boxe Anglaise">Boxe anglaise</option>
+                <option value="Pied-Poing">Pied-poing</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="fichePoids">Catégorie de poids <span class="required">*</span></label>
+              <select class="form-select" id="fichePoids">
+                <option value="">Sélectionner</option>
+                <option value="-60kg">Moins de 60 kg</option>
+                <option value="-64kg">60 – 64 kg</option>
+                <option value="-69kg">64 – 69 kg</option>
+                <option value="-75kg">69 – 75 kg</option>
+                <option value="-81kg">75 – 81 kg</option>
+                <option value="-91kg">81 – 91 kg</option>
+                <option value="+91kg">Plus de 91 kg</option>
+              </select>
+            </div>
+          </div>
+          <div class="form-error" id="ficheChoiceMsg" role="alert"></div>
+          <div class="g-actions">
+            <button type="button" class="btn btn-primary" id="ficheSaveBtn">Enregistrer et ouvrir mon espace</button>
+          </div>
+        </div>
+
+        <div id="fichePay" hidden>
+          <p class="g-note">Frais de participation annuel, saison 2026-2027. <b>50&nbsp;€</b> pour participer à l'ensemble des événements Boxing Center Trophy organisés par le Boxing Center.</p>
+          <p class="licence-help" id="fichePayWho"></p>
+          <div class="form-row">
+            <div class="form-group">
+              <label class="form-label" for="ficheEmail">E-mail <span class="required">*</span></label>
+              <input type="email" class="form-input" id="ficheEmail" autocomplete="email" maxlength="120" placeholder="exemple@mail.com">
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="ficheTel">Téléphone mobile <span class="required">*</span></label>
+              <input type="tel" class="form-input" id="ficheTel" autocomplete="tel" maxlength="20" placeholder="06 12 34 56 78">
+            </div>
+          </div>
+          <div class="form-error" id="fichePayMsg" role="alert"></div>
+          <div class="g-actions">
+            <span class="g-price">50 €</span>
+            <button type="button" class="btn btn-primary" id="licencePayBtn">Payer les frais</button>
+          </div>
+        </div>
       </div>
     </div>
   </section>
 
   <!-- 10 · Inscription -->
-  <section class="g-panel form-section is-locked" id="inscription">
+  <section class="g-panel form-section is-locked" id="inscription" hidden>
     <div class="form-layout">
       <aside class="form-aside reveal">
         <p class="g-cap section-tag" id="formDeadlineKicker">Inscription</p>
@@ -554,6 +526,7 @@ html,body{overflow-x:hidden}
         <ul class="form-checklist">
           <li>Débutants et intermédiaires</li>
           <li>Exclusivement réservé aux membres de Boxing Center à jour de leur cotisation</li>
+          <li>Frais de participation 2026-2027, 50&nbsp;€</li>
           <li>Appariement par sexe, poids et niveau</li>
         </ul>
         <figure class="ringwalk">
@@ -1217,9 +1190,7 @@ html,body{overflow-x:hidden}
 <script src="poster.js?v=10"></script>
 <script src="published-matches.js?v=2"></script>
 <script src="registration-gate.js?v=4"></script>
-<script src="certificat-upload.js?v=1"></script>
-<script src="inscription-t20.js?v=1"></script>
-<script src="pass.js?v=4" defer></script>
+<script src="licence-gate.js?v=5"></script>
 <script src="app.js?v=18"></script>
 <script src="gallery.js?v=2"></script>
 <script src="smoke.js?v=3"></script>

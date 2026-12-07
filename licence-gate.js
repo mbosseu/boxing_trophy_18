@@ -1,14 +1,23 @@
 /**
- * Sas licence Trophy 20 : numero 6-7 chiffres ou paiement 50 EUR.
- * Debloque l'inscription combat dans sessionStorage (meme URL).
+ * Sas Trophy : verifier la fiche (nom, prenom, date de naissance).
+ * Frais 2026-2027 deja payes : poids + discipline, puis l'espace.
+ * Sinon : paiement 50 EUR, le statut passe a paye, puis le meme choix.
  */
 (function (global) {
   'use strict';
 
-  var GATE_KEY = 'bt20_gate';
-  var LICENCE_RE = /^\d{6,7}$/;
-  // Paiement licence : API du site Trophy, salle Portet → PayPal Noble Art Portésien.
+  var PAY_KEY = 'bt20_fee_pay';
   var CHECKOUT_API = '/api/licence/checkout';
+  var ACCOUNTS_API = '/api/trophyrec/accounts';
+  var POIDS = [
+    ['-60kg', 'Moins de 60 kg'],
+    ['-64kg', '60 – 64 kg'],
+    ['-69kg', '64 – 69 kg'],
+    ['-75kg', '69 – 75 kg'],
+    ['-81kg', '75 – 81 kg'],
+    ['-91kg', '81 – 91 kg'],
+    ['+91kg', 'Plus de 91 kg']
+  ];
 
   function isPaypalUrl(url) {
     try {
@@ -30,257 +39,314 @@
     return age;
   }
 
-  function checkPayFields(v) {
-    var fields = [], messages = [];
-    if (!v.payPrenom) { fields.push('payPrenom'); messages.push('Prénom requis'); }
-    if (!v.payNom) { fields.push('payNom'); messages.push('Nom requis'); }
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v.payEmail)) {
-      fields.push('payEmail'); messages.push('E-mail invalide');
-    }
-    var tel = v.payTel.replace(/[\s.\-()]/g, '').replace(/^(\+33|0033)/, '0');
-    if (!/^0[67]\d{8}$/.test(tel)) {
-      fields.push('payTel'); messages.push('Téléphone mobile (06 ou 07) requis');
-    }
-    var age = adultAge(v.payNaissance);
-    if (age == null) { fields.push('payNaissance'); messages.push('Date de naissance requise'); }
-    else if (age < 18) { fields.push('payNaissance'); messages.push('Licence loisirs réservée aux majeurs'); }
-    return { fields: fields, messages: messages };
+  function val(id) {
+    var el = document.getElementById(id);
+    return el ? el.value.trim() : '';
   }
 
-  function setPayError(msg) {
-    var el = document.getElementById('licencePay-error');
+  function setMsg(id, text, kind) {
+    var el = document.getElementById(id);
     if (!el) return;
-    el.textContent = msg;
-    el.classList.toggle('visible', !!msg);
+    el.textContent = text || '';
+    el.className = kind === 'ok' ? 'licence-help' : ('form-error' + (text ? ' visible' : ''));
   }
 
-  function readGate() {
+  function show(id, on) {
+    var el = document.getElementById(id);
+    if (el) el.hidden = !on;
+  }
+
+  function readPay() {
     try {
-      var raw = sessionStorage.getItem(GATE_KEY);
+      var raw = sessionStorage.getItem(PAY_KEY);
       return raw ? JSON.parse(raw) : null;
     } catch (e) {
       return null;
     }
   }
 
-  function isUnlocked() {
-    var g = readGate();
-    if (!g || !g.kind) return false;
-    if (g.kind === 'existing') return LICENCE_RE.test(String(g.numeroLicence || ''));
-    return g.kind === 'paid_50';
+  function savePay(data) {
+    sessionStorage.setItem(PAY_KEY, JSON.stringify(data));
   }
 
-  function saveGate(data) {
-    sessionStorage.setItem(GATE_KEY, JSON.stringify(data));
-  }
-
-  function consumePaidQuery() {
-    var url = new URL(window.location.href);
-    if (url.searchParams.get('paid') !== '1') return false;
-    saveGate({
-      kind: 'paid_50',
-      order: url.searchParams.get('order') || '',
+  function postAccount(body) {
+    return fetch(ACCOUNTS_API, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body)
+    }).then(function (r) {
+      return r.json().catch(function () { return {}; }).then(function (data) {
+        data._status = r.status;
+        return data;
+      });
     });
+  }
+
+  function goTo(id) {
+    var target = document.getElementById(id);
+    if (!target) return;
+    var top = target.getBoundingClientRect().top + window.scrollY - 96;
+    window.scrollTo({ top: Math.max(0, top), behavior: 'smooth' });
+  }
+
+  function hideOldForm() {
+    var section = document.getElementById('inscription');
+    if (section) section.hidden = true;
+  }
+
+  function showChoice(token) {
+    var box = document.getElementById('ficheToken');
+    if (box) box.value = token || '';
+    show('ficheVerify', false);
+    show('fichePay', false);
+    show('ficheChoice', true);
+    setMsg('ficheChoiceMsg', '', '');
+  }
+
+  function showPay(note) {
+    show('ficheChoice', false);
+    show('fichePay', true);
+    var recap = document.getElementById('fichePayWho');
+    if (recap) {
+      recap.textContent = val('fichePrenom') + ' ' + val('ficheNom') + ' · ' + val('ficheNaissance');
+    }
+    setMsg('fichePayMsg', note || '', note ? 'err' : '');
+  }
+
+  function afterSave(data) {
+    var logged = false;
+    try {
+      logged = !!(window.supabaseClient && window.supabaseClient.auth && window.supabaseClient.auth.getSession);
+    } catch (e) { logged = false; }
+    if (data && data.has_account && logged) {
+      window.supabaseClient.auth.getSession().then(function (s) {
+        var on = s && s.data && s.data.session;
+        window.location.href = on ? '/compte' : '/connexion';
+      }).catch(function () { window.location.href = '/connexion'; });
+      return;
+    }
+    window.location.href = (data && data.has_account) ? '/connexion' : '/connexion';
+  }
+
+  function bindChoice() {
+    var btn = document.getElementById('ficheSaveBtn');
+    if (!btn) return;
+    btn.addEventListener('click', function () {
+      var token = val('ficheToken');
+      var discipline = val('ficheDiscipline');
+      var poids = val('fichePoids');
+      if (!discipline || !poids) {
+        setMsg('ficheChoiceMsg', 'Choisis ta discipline et ta catégorie de poids.');
+        return;
+      }
+      btn.disabled = true;
+      postAccount({
+        action: 'save_choice',
+        token: token,
+        discipline: discipline,
+        categorie_poids: poids
+      }).then(function (data) {
+        if (!data.ok) throw new Error(data.error || 'Enregistrement impossible.');
+        var email = val('ficheEmail');
+        if (email) {
+          postAccount({ action: 'provision', email: email }).catch(function () {});
+        }
+        afterSave(data);
+      }).catch(function (err) {
+        setMsg('ficheChoiceMsg', err.message || 'Ça n\'a pas marché, réessaie.');
+        btn.disabled = false;
+      });
+    });
+  }
+
+  function bindVerify() {
+    var btn = document.getElementById('ficheVerifyBtn');
+    if (!btn) return;
+    btn.addEventListener('click', function () {
+      var prenom = val('fichePrenom');
+      var nom = val('ficheNom');
+      var date = val('ficheNaissance');
+      if (!prenom || !nom || !date) {
+        setMsg('ficheMsg', 'Nom, prénom et date de naissance.');
+        return;
+      }
+      var age = adultAge(date);
+      if (age != null && age < 18) {
+        setMsg('ficheMsg', 'L\'inscription est réservée aux majeurs.');
+        return;
+      }
+      setMsg('ficheMsg', '');
+      btn.disabled = true;
+      var label = btn.textContent;
+      btn.textContent = 'Vérification…';
+      postAccount({
+        action: 'lookup_fiche',
+        prenom: prenom,
+        nom: nom,
+        date_naissance: date
+      }).then(function (data) {
+        btn.disabled = false;
+        btn.textContent = label;
+        if (data._status >= 500) throw new Error(data.error || 'Vérification indisponible pour le moment.');
+        if (data.paid && data.token) {
+          showChoice(data.token);
+          return;
+        }
+        showPay('');
+      }).catch(function (err) {
+        btn.disabled = false;
+        btn.textContent = label;
+        setMsg('ficheMsg', err.message || 'Connexion impossible. Réessaie.');
+      });
+    });
+  }
+
+  function bindPay() {
+    var btn = document.getElementById('licencePayBtn');
+    if (!btn) return;
+    btn.addEventListener('click', function () {
+      var email = val('ficheEmail');
+      var tel = val('ficheTel').replace(/[\s.\-()]/g, '').replace(/^(\+33|0033)/, '0');
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) {
+        setMsg('fichePayMsg', 'E-mail invalide.');
+        return;
+      }
+      if (!/^0[67]\d{8}$/.test(tel)) {
+        setMsg('fichePayMsg', 'Téléphone mobile (06 ou 07).');
+        return;
+      }
+      btn.disabled = true;
+      var label = btn.textContent;
+      btn.textContent = 'Redirection vers PayPal…';
+      var identity = {
+        prenom: val('fichePrenom'),
+        nom: val('ficheNom'),
+        email: email,
+        phone: tel,
+        date_naissance: val('ficheNaissance')
+      };
+      fetch(CHECKOUT_API, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          first_name: identity.prenom,
+          last_name: identity.nom,
+          email: identity.email,
+          phone: identity.phone,
+          birthdate: identity.date_naissance
+        })
+      }).then(function (r) {
+        return r.json().catch(function () { return {}; });
+      }).then(function (data) {
+        if (data && data.ok && isPaypalUrl(data.url)) {
+          savePay({
+            order_id: data.order_id || '',
+            access_token: data.access_token || '',
+            prenom: identity.prenom,
+            nom: identity.nom,
+            email: identity.email,
+            phone: identity.phone,
+            date_naissance: identity.date_naissance
+          });
+          window.location.href = data.url;
+          return;
+        }
+        var msg = (data && (data.error || (data.errors && data.errors.join(' · ')))) ||
+          'Le paiement est momentanément indisponible. Réessaie dans un instant.';
+        throw new Error(msg);
+      }).catch(function (err) {
+        setMsg('fichePayMsg', err && err.message ? err.message : 'Connexion impossible. Réessaie.');
+        btn.disabled = false;
+        btn.textContent = label;
+      });
+    });
+  }
+
+  function fillIdentity(pay) {
+    if (!pay) return;
+    var map = {
+      fichePrenom: pay.prenom,
+      ficheNom: pay.nom,
+      ficheNaissance: pay.date_naissance,
+      ficheEmail: pay.email,
+      ficheTel: pay.phone
+    };
+    Object.keys(map).forEach(function (id) {
+      var el = document.getElementById(id);
+      if (el && map[id] && !el.value) el.value = map[id];
+    });
+  }
+
+  function confirmReturn() {
+    var url = new URL(window.location.href);
+    if (url.searchParams.get('paid') !== '1') return Promise.resolve(false);
+    var pay = readPay() || {};
+    var order = url.searchParams.get('order') || pay.order_id || '';
     url.searchParams.delete('paid');
     url.searchParams.delete('order');
     var qs = url.searchParams.toString();
-    var next = url.pathname + (qs ? '?' + qs : '');
-    history.replaceState(null, '', next);
-    return true;
-  }
-
-  function fillHidden(gate) {
-    var licencie = document.getElementById('licencie');
-    var numero = document.getElementById('numeroLicence');
-    var lg = document.getElementById('licenceGate');
-    if (!gate) return;
-    if (lg) lg.value = gate.kind || '';
-    if (gate.kind === 'existing') {
-      if (licencie) licencie.value = 'Oui';
-      if (numero) numero.value = gate.numeroLicence || '';
-    } else if (gate.kind === 'paid_50') {
-      if (licencie) licencie.value = 'Non';
-      if (numero) numero.value = '';
-    }
-  }
-
-  function showError(id) {
-    var el = document.getElementById(id);
-    if (el) el.classList.add('visible');
-  }
-
-  function hideError(id) {
-    var el = document.getElementById(id);
-    if (el) el.classList.remove('visible');
-  }
-
-  function applyUI() {
-    var unlocked = isUnlocked();
-    var combatWrap = document.getElementById('combatFormWrap');
-    var section = document.getElementById('inscription');
-    var steps = document.querySelector('#inscription .form-steps');
-    if (section) {
-      if (unlocked) section.classList.remove('is-locked');
-      else section.classList.add('is-locked');
-    }
-    if (combatWrap) combatWrap.hidden = !unlocked;
-    if (steps) steps.hidden = !unlocked;
-    var gate = readGate();
-    var engage = document.getElementById('engagementFFBGroup');
-    var engageBox = document.getElementById('engagementFFB');
-    var mustEngage = !!(gate && gate.kind === 'paid_50');
-    if (engage) engage.hidden = !mustEngage;
-    if (engageBox) engageBox.required = mustEngage;
-    fillHidden(gate);
-  }
-
-  function goToInscription() {
-    var target = document.getElementById('inscription');
-    if (!target) return;
-    var top = target.getBoundingClientRect().top + window.scrollY - 96;
-    window.scrollTo({ top: Math.max(0, top), behavior: 'smooth' });
-  }
-
-  function goToLicence() {
-    var target = document.getElementById('licence');
-    if (!target) return;
-    var top = target.getBoundingClientRect().top + window.scrollY - 96;
-    window.scrollTo({ top: Math.max(0, top), behavior: 'smooth' });
-  }
-
-  function interceptInscriptionHash() {
-    document.querySelectorAll('a[href="#inscription"]').forEach(function (link) {
-      link.addEventListener('click', function (e) {
-        if (isUnlocked()) return;
-        e.preventDefault();
-        goToLicence();
-        if (history.pushState) history.pushState(null, '', '#licence');
+    history.replaceState(null, '', url.pathname + (qs ? '?' + qs : '') + url.hash);
+    if (!order) return Promise.resolve(false);
+    fillIdentity(pay);
+    setMsg('ficheMsg', 'Paiement en cours de confirmation…', 'ok');
+    var tries = 0;
+    function once() {
+      return postAccount({
+        action: 'confirm_paid',
+        order_id: order,
+        access_token: pay.access_token || '',
+        prenom: pay.prenom || val('fichePrenom'),
+        nom: pay.nom || val('ficheNom'),
+        email: pay.email || val('ficheEmail'),
+        phone: pay.phone || val('ficheTel'),
+        date_naissance: pay.date_naissance || val('ficheNaissance')
       });
-    });
-  }
-
-  function bindGate() {
-    var yesPanel = document.getElementById('licenceGateYes');
-    var noPanel = document.getElementById('licenceGateNo');
-    var numberInput = document.getElementById('gateNumeroLicence');
-    var continueBtn = document.getElementById('gateLicenceContinue');
-    var payBtn = document.getElementById('licencePayBtn');
-
-    document.querySelectorAll('input[name="gateLicencie"]').forEach(function (radio) {
-      radio.addEventListener('change', function () {
-        hideError('gateLicencie-error');
-        if (radio.value === 'Oui') {
-          if (yesPanel) yesPanel.classList.add('visible');
-          if (noPanel) noPanel.classList.remove('visible');
-        } else {
-          if (noPanel) noPanel.classList.add('visible');
-          if (yesPanel) yesPanel.classList.remove('visible');
+    }
+    function loop() {
+      return once().then(function (data) {
+        if (data.paid && data.token) {
+          if (pay.email) postAccount({ action: 'provision', email: pay.email }).catch(function () {});
+          showChoice(data.token);
+          setMsg('ficheChoiceMsg', 'Paiement reçu. Choisis ta discipline et ton poids.', 'ok');
+          goTo('licence');
+          return true;
         }
-      });
-    });
-
-    if (numberInput) {
-      numberInput.addEventListener('input', function () {
-        numberInput.value = numberInput.value.replace(/\D/g, '').slice(0, 7);
-        hideError('gateNumeroLicence-error');
-      });
-    }
-
-    if (continueBtn) {
-      continueBtn.addEventListener('click', function () {
-        var val = numberInput ? numberInput.value.trim() : '';
-        if (!LICENCE_RE.test(val)) {
-          if (numberInput) numberInput.classList.add('error');
-          showError('gateNumeroLicence-error');
-          return;
+        if (data.error && !data.pending) {
+          show('ficheVerify', true);
+          setMsg('ficheMsg', data.error);
+          return false;
         }
-        if (numberInput) numberInput.classList.remove('error');
-        hideError('gateNumeroLicence-error');
-        saveGate({ kind: 'existing', numeroLicence: val });
-        applyUI();
-        goToInscription();
-      });
-    }
-
-    if (payBtn) {
-      var payFields = ['payPrenom', 'payNom', 'payEmail', 'payTel', 'payNaissance'];
-      payFields.forEach(function (id) {
-        var el = document.getElementById(id);
-        if (el) el.addEventListener('input', function () {
-          el.classList.remove('error');
-          setPayError('');
-        });
-      });
-      payBtn.addEventListener('click', function () {
-        if (payBtn.disabled) return;
-        var v = {};
-        payFields.forEach(function (id) {
-          var el = document.getElementById(id);
-          v[id] = el ? el.value.trim() : '';
-        });
-        var bad = checkPayFields(v);
-        payFields.forEach(function (id) {
-          var el = document.getElementById(id);
-          if (el) el.classList.toggle('error', bad.fields.indexOf(id) !== -1);
-        });
-        if (bad.messages.length) {
-          setPayError(bad.messages.join(' · '));
-          return;
+        tries += 1;
+        if (tries < 8 && data.pending) {
+          return new Promise(function (r) { setTimeout(r, 2000); }).then(loop);
         }
-        setPayError('');
-        var label = payBtn.textContent;
-        payBtn.disabled = true;
-        payBtn.textContent = 'Redirection vers PayPal…';
-        fetch(CHECKOUT_API, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            first_name: v.payPrenom,
-            last_name: v.payNom,
-            email: v.payEmail,
-            phone: v.payTel,
-            birthdate: v.payNaissance,
-          }),
-        })
-          .then(function (r) {
-            return r.json().catch(function () { return {}; });
-          })
-          .then(function (data) {
-            if (data && data.ok && isPaypalUrl(data.url)) {
-              window.location.href = data.url;
-              return;
-            }
-            var msg = (data && (data.error || (data.errors && data.errors.join(' · ')))) ||
-              'Le paiement est momentanément indisponible. Réessayez dans un instant.';
-            throw new Error(msg);
-          })
-          .catch(function (err) {
-            setPayError(err && err.message ? err.message : 'Connexion impossible. Réessayez.');
-            payBtn.disabled = false;
-            payBtn.textContent = label;
-          });
+        show('ficheVerify', true);
+        setMsg('ficheMsg', 'Le paiement n\'est pas encore confirmé. Réessaie dans une minute, ou vérifie ta fiche.');
+        return false;
       });
     }
+    return loop();
   }
 
   function init() {
-    var fromPay = consumePaidQuery();
-    bindGate();
-    interceptInscriptionHash();
-    applyUI();
-    if (fromPay && isUnlocked()) {
-      goToInscription();
-    } else if (window.location.hash === '#inscription' && !isUnlocked()) {
-      goToLicence();
-    }
+    hideOldForm();
+    var pass = document.getElementById('fightPass');
+    if (pass) pass.hidden = true;
+    bindVerify();
+    bindChoice();
+    bindPay();
+    confirmReturn();
   }
 
   global.BT20LicenceGate = {
-    GATE_KEY: GATE_KEY,
-    LICENCE_RE: LICENCE_RE,
-    readGate: readGate,
-    isUnlocked: isUnlocked,
-    applyUI: applyUI,
-    init: init,
+    readGate: function () { return null; },
+    isUnlocked: function () { return false; },
+    applyUI: hideOldForm,
+    init: init
   };
+
+  if (typeof document !== 'undefined') {
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+    else init();
+  }
 })(typeof window !== 'undefined' ? window : global);
