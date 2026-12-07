@@ -258,9 +258,16 @@ function initRegistrationDeadline() {
   function tick() {
     const now = new Date();
     const diff = deadline.getTime() - now.getTime();
-    if (!registrationsAreOpen() || diff <= 0) {
+    if (!registrationsAreOpen()) {
       markClosed();
       if (kicker) kicker.textContent = 'Inscriptions closes';
+      return true;
+    }
+    // Date limite passee mais inscriptions toujours ouvertes en base (decision de l'organisation) :
+    // plus de compte a rebours, l'etiquette suit l'etat reel.
+    if (diff <= 0) {
+      markClosed();
+      if (kicker) kicker.textContent = 'Inscriptions ouvertes';
       return true;
     }
 
