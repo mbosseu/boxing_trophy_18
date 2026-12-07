@@ -747,7 +747,7 @@ html,body{overflow-x:hidden}
   Object.keys(LAYERS).forEach(function(k,ki){
     var L=LAYERS[k], el=document.createElement('div');el.className='ly ly-'+k;
     el.style.left=L.x+'%';el.style.top=L.y+'%';el.style.width=L.w+'%';el.style.height=L.h+'%';
-    var src='image/intro/lk-'+k+'.webp?v=8', html='';
+    var src='image/intro/lk-'+k+'.webp?v=9', html='';
     // épaisseur : tranches d'or massif (silhouette pleine), de plus en plus sombres vers l'arrière
     if(k!=='sub') for(var e=EX;e>=1;e--){
       var f=e/EX;
@@ -791,7 +791,7 @@ html,body{overflow-x:hidden}
     ' }',
     // métaux qui gardent la lecture d'origine : on recolore la luminance d'origine (contours sombres, faces claires),
     // les faces sont lissées pour enlever le pavé sur les lettres ; m=4 garde les diamants (la coupe en chrome)
-    ' float sm=m>3.5?0.:.8;',
+    ' float sm=m>3.5?0.:.22;',                                    // pierres nettes sur les lettres aussi (les gros cabochons de « Boxing Center » ne doivent pas se brouiller)
     ' float Ls=mix(lum,lumb,face*sm);',
     ' float k=smoothstep(.05,.85,Ls);',
     ' float sp=pow(max(dot(N,H),0.),36.);',
@@ -834,9 +834,13 @@ html,body{overflow-x:hidden}
     var pr=gl.createProgram();gl.attachShader(pr,sh(gl.VERTEX_SHADER,VS));gl.attachShader(pr,sh(gl.FRAGMENT_SHADER,FS));gl.linkProgram(pr);gl.useProgram(pr);
     var buf=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,buf);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,-1,1,1,1]),gl.STATIC_DRAW);
     var loc=gl.getAttribLocation(pr,'p');gl.enableVertexAttribArray(loc);gl.vertexAttribPointer(loc,2,gl.FLOAT,false,0,0);
+    // texture ramenée en puissance de deux pour avoir des mipmaps : sans elles, le pavé réduit à l'écran scintillait en escaliers
+    function pot(n){var q=1;while(q<n)q*=2;return Math.min(q,2048)}
     function tex(img,unit){var t=gl.createTexture();gl.activeTexture(gl.TEXTURE0+unit);gl.bindTexture(gl.TEXTURE_2D,t);
-      gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,img);
-      gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
+      var c=document.createElement('canvas');c.width=pot(img.naturalWidth);c.height=pot(img.naturalHeight);
+      var x=c.getContext('2d');x.imageSmoothingEnabled=true;x.imageSmoothingQuality='high';x.drawImage(img,0,0,c.width,c.height);
+      gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,c);gl.generateMipmap(gl.TEXTURE_2D);
+      gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
       gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);}
     return Promise.all([loadImg(L.src),loadImg(L.src.replace('.webp','-n.webp'))]).then(function(im){
       tex(im[0],0);tex(im[1],1);
@@ -854,7 +858,7 @@ html,body{overflow-x:hidden}
   // dessine un élément éclairé par une lumière placée en (lx, ly) à l'écran, à lz pixels « devant »
   function drawMat(L,lx,ly,lz,t){
     if(!L.gl)return;
-    var gl=L.gl, cv=L.cv, r=L.el.getBoundingClientRect(), dpr=1;   // éclairage calculé en résolution standard (il est doux, la différence ne se voit pas)
+    var gl=L.gl, cv=L.cv, r=L.el.getBoundingClientRect(), dpr=Math.min(window.devicePixelRatio||1,small?3:2);   // rendu à la densité de l'écran : en 1x le chrome était flou et crénelé sur téléphone et écran Retina
     if(r.width<2)return;
     var w=Math.max(2,Math.round(L.el.offsetWidth*dpr)), h=Math.max(2,Math.round(L.el.offsetHeight*dpr));
     if(cv.width!==w||cv.height!==h){cv.width=w;cv.height=h;gl.viewport(0,0,w,h)}
@@ -1069,6 +1073,9 @@ html,body{overflow-x:hidden}
     lkRefl.style.opacity=fin.toFixed(3);
     lkShadow.style.opacity=eo(cl((t-(T0+.3))/1)).toFixed(3);
     if(fin>.5&&!lk.classList.contains('live'))lk.classList.add('live');
+    // logo net : les mots arrivent de loin (translateZ -700) avec will-change, et le navigateur les gardait rastérisés
+    // à leur petite taille de départ (texte pixelisé). Une fois tout posé, on retire will-change pour de bon : le remettre re-pixelise
+    if(!lk.crisp&&t>T0+2.2){lk.crisp=1;[heroT,lk].concat(Object.keys(LAYERS).map(function(k){return LAYERS[k].el})).forEach(function(e){e.style.willChange='auto'});}
 
     // inclinaison : légère oscillation, plus la souris
     var on=eo(cl((t-(T0+1.4))/1.2));
