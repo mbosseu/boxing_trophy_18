@@ -141,7 +141,7 @@
   /* ───────── Accueil ───────── */
   function renderChamps() {
     var el = $('rxChamps');
-    if (!S.keys.length) { el.innerHTML = empty('Les premiers champions seront couronnés le 12 décembre au garage Moteka.'); return; }
+    if (!S.keys.length) { el.innerHTML = empty('Les premiers champions seront couronnés le 12 décembre au Boxing Center de Portet-sur-Garonne.'); return; }
     var html = '';
     SEXES.forEach(function (s) {
       var keys = S.keys.filter(bySex(s[0]));
@@ -264,7 +264,7 @@
   async function renderSchedule() {
     var list = [];
     try { list = await loadSchedule(); } catch (e) { list = []; }
-    var head = '<p class="rx-day">Samedi 12 décembre · Garage Moteka</p>';
+    var head = '<p class="rx-day">Samedi 12 décembre · Boxing Center Portet</p>';
     if (!list.length) {
       var msg = empty('La carte du Trophy 20 sera publiée ici dès que les combats sont faits. <a href="/#licence" style="color:var(--g-gold-2)">Les inscriptions sont ouvertes</a>.');
       $('rxSchedule').innerHTML = head + msg;
@@ -293,7 +293,7 @@
 
   function renderChampsFull() {
     var el = $('rxChampsFull');
-    if (!S.keys.length) { el.innerHTML = empty('Les premiers champions seront couronnés le 12 décembre au garage Moteka.'); return; }
+    if (!S.keys.length) { el.innerHTML = empty('Les premiers champions seront couronnés le 12 décembre au Boxing Center de Portet-sur-Garonne.'); return; }
     el.innerHTML = S.keys.map(function (k) {
       var b = S.boards[k], c = b[0], f = c.fighter, p = k.split('|');
       var q = new URLSearchParams({ discipline: p[0], sexe: p[1], poids: p[2] }).toString();

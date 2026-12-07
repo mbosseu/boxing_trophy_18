@@ -132,7 +132,7 @@ function initAnchorScroll() {
    COUNTDOWN — Boxing Trophy 20 : samedi 12 décembre 2026, 19:00 (Paris)
    ============================================ */
 function initCountdown() {
-  const targetDate = new Date('2026-12-12T19:00:00+01:00').getTime(); // Boxing Trophy 20 — garage Moteka, Fenouillet
+  const targetDate = new Date('2026-12-12T19:00:00+01:00').getTime(); // Boxing Center Trophy 20 — Boxing Center, Portet-sur-Garonne
   const countdownEl = document.getElementById('countdown');
   const daysEl = document.getElementById('cd-days');
   const hoursEl = document.getElementById('cd-hours');

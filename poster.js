@@ -8,7 +8,7 @@
     const EVENT_TITLE = 'BOXING TROPHY';
     const EVENT_EDITION = '20';
     const EVENT_DATE = 'SAMEDI 12 DÉCEMBRE 2026';
-    const EVENT_VENUE = 'GARAGE MOTEKA — FENOUILLET';
+    const EVENT_VENUE = 'BOXING CENTER — PORTET-SUR-GARONNE';
     const EVENT_TIME_PRELIM = '19H00';
     const EVENT_FOOTER = '★ SOIRÉE DE BOXE EXCEPTIONNELLE ! ★';
     const EVENT_LOGO = 'image/trophy20/affiche-trophy-20.jpg';

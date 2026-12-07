@@ -510,7 +510,7 @@
 
     html += '<section class="tr-panel tr-in d3"><p class="tr-mono">Palmarès</p><h2 class="tr-h2">Tous ses combats</h2>';
     if (!history.length) {
-      html += '<p class="tr-lead" style="margin-top:12px">Pas encore de combat officiel. Rendez-vous le 12 décembre au garage Moteka.</p>';
+      html += '<p class="tr-lead" style="margin-top:12px">Pas encore de combat officiel. Rendez-vous le 12 décembre au Boxing Center de Portet-sur-Garonne.</p>';
     } else {
       html += '<div class="tr-table-wrap" style="margin-top:18px"><table class="tr-table"><thead><tr>' +
         '<th scope="col">Rés.</th><th scope="col">Adversaire</th><th scope="col">Méthode</th><th scope="col" class="hide-m">Catégorie</th><th scope="col" class="hide-m">Gala</th></tr></thead><tbody>' +

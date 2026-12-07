@@ -143,7 +143,7 @@ function mailShell(title, inner) {
     '<div style="max-width:520px;margin:0 auto;background:#17100e;border:1px solid #3a2a20;border-radius:18px;padding:28px">' +
     '<p style="margin:0 0 6px;font-size:11px;letter-spacing:3px;text-transform:uppercase;color:#ffc570">Boxing Trophy 20 · TrophyRec</p>' +
     '<h1 style="margin:0 0 18px;font-size:22px;color:#fff">' + title + '</h1>' + inner +
-    '<p style="margin:26px 0 0;font-size:12px;color:#9a8f88">Boxing Center · Samedi 12 décembre 2026 · Garage Moteka, Fenouillet</p>' +
+    '<p style="margin:26px 0 0;font-size:12px;color:#9a8f88">Boxing Center · Samedi 12 décembre 2026 · Boxing Center, Portet-sur-Garonne</p>' +
     '</div></div>';
 }
 

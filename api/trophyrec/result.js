@@ -99,7 +99,7 @@ module.exports = async function handler(req, res) {
 
     // Gala absent de trophyrec_editions (Trophy 19, 18...) : on le declare avant d'enregistrer le combat
     const EDITIONS = {
-      t20: ['Boxing Trophy 20', '2026-12-12', 'Garage Moteka, Fenouillet'],
+      t20: ['Boxing Trophy 20', '2026-12-12', 'Boxing Center, Portet-sur-Garonne'],
       t19: ['Boxing Trophy 19', '2026-11-13', null],
       t18: ['Boxing Trophy 18', null, null]
     };

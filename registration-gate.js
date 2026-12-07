@@ -60,7 +60,7 @@
     var desc = section.querySelector('.section-desc');
     if (desc) {
       desc.textContent =
-        'Les inscriptions au Boxing Trophy 20 sont closes. Rendez-vous le samedi 12 décembre au garage Moteka, Fenouillet.';
+        'Les inscriptions au Boxing Trophy 20 sont closes. Rendez-vous le samedi 12 décembre à 19 h au Boxing Center de Portet-sur-Garonne.';
     }
 
     var steps = section.querySelector('.form-steps');
@@ -94,7 +94,7 @@
     var desc = section.querySelector('.section-desc');
     if (desc) {
       desc.textContent =
-        'Remplis le formulaire ci-dessous pour t\'inscrire au Boxing Trophy 20. Boxe anglaise & pied-poing, samedi 12 décembre au garage Moteka.';
+        'Remplis le formulaire ci-dessous pour t\'inscrire au Boxing Trophy 20. Boxe anglaise & pieds-poings, samedi 12 décembre à 19 h au Boxing Center de Portet-sur-Garonne.';
     }
 
     var steps = section.querySelector('.form-steps');
