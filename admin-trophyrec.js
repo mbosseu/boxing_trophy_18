@@ -83,13 +83,25 @@
       d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
   }
 
-  function licenceCell(a) {
-    if (a.licence_gate === 'paid_50') return '<span class="badge badge-info">Cotisation 50 €</span>';
-    if (a.numero_licence) {
-      return '<span style="font-family:monospace;font-size:14px;">' + esc(a.numero_licence) + '</span>' +
-        ' <button type="button" class="btn btn-ghost btn-sm" data-copy="' + esc(a.numero_licence) + '" title="Copier le numéro" style="padding:4px 8px;min-height:0;">Copier</button>';
-    }
-    return '<span style="color:var(--text-dim)">Non renseignée</span>';
+  /* Saison sportive septembre -> août (même règle que le serveur) */
+  function currentSeason() {
+    var d = new Date(), y = d.getFullYear();
+    return d.getMonth() >= 8 ? y + '-' + (y + 1) : (y - 1) + '-' + y;
+  }
+
+  /* Charte Trophy 20 : cotisation annuelle + certificat médical (fichier privé, lien temporaire) */
+  function dossierCell(a) {
+    var cot = a.cotisation_season === currentSeason()
+      ? '<span class="badge badge-success">Cotisation ' + esc(a.cotisation_season) + '</span>'
+      : '<span class="badge badge-warning">Cotisation à régler</span>';
+    var cert = a.certificat_path
+      ? '<span class="badge badge-success">Certificat</span> <button type="button" class="btn btn-ghost btn-sm" data-cert="' + esc(a.id) + '" title="Ouvrir le certificat (lien valable 5 min)" style="padding:4px 8px;min-height:0;">Voir</button>' +
+        (a.certificat_at ? '<div style="font-size:12px;color:var(--text-dim);margin-top:4px;">Déposé le ' + fmtDate(a.certificat_at) + '</div>' : '')
+      : '<span class="badge">Certificat absent</span>';
+    var lic = a.numero_licence
+      ? '<div style="font-size:12px;color:var(--text-dim);margin-top:6px;">Licence ' + esc(a.numero_licence) + ' <button type="button" class="btn btn-ghost btn-sm" data-copy="' + esc(a.numero_licence) + '" style="padding:2px 6px;min-height:0;">Copier</button></div>'
+      : '';
+    return '<div style="display:flex;flex-direction:column;gap:6px;align-items:flex-start;">' + cot + '<div>' + cert + '</div></div>' + lic;
   }
 
   function verifCell(a) {
@@ -170,7 +182,7 @@
       return '<tr><td><strong>' + esc(name) + '</strong>' + (a.alias ? ' <span style="color:var(--text-dim)">« ' + esc(a.alias) + ' »</span>' : '') +
         '<div style="font-size:12px;color:var(--text-dim);">' + esc(a.email || 'pas d\'e-mail') + '</div>' +
         (a.slug ? '<a href="/boxeur/' + encodeURIComponent(a.slug) + '" target="_blank" rel="noopener" style="font-size:12px;">Voir la fiche</a>' : '') + '</td>' +
-        '<td>' + licenceCell(a) + '</td><td>' + verifCell(a) + '</td><td>' + accountCell(a) + '</td><td>' + actionsCell(a) + '</td></tr>';
+        '<td>' + dossierCell(a) + '</td><td>' + verifCell(a) + '</td><td>' + accountCell(a) + '</td><td>' + actionsCell(a) + '</td></tr>';
     }).join('');
   }
 
@@ -214,6 +226,22 @@
     }
   }
 
+  /* Ouvre le certificat médical dans un nouvel onglet (lien signé, 5 minutes, équipe connectée uniquement) */
+  async function openCertificat(btn) {
+    var win = window.open('', '_blank');
+    btn.disabled = true;
+    try {
+      var r = await api('/api/trophyrec/accounts', { action: 'certificat_url', id: btn.getAttribute('data-cert') });
+      if (win) win.location.href = r.url;
+      else window.location.href = r.url;
+    } catch (e) {
+      if (win) win.close();
+      setAccStatus(e.message);
+    } finally {
+      btn.disabled = false;
+    }
+  }
+
   function initAccounts() {
     var card = document.getElementById('trAccountsCard');
     if (!card) return;
@@ -231,6 +259,8 @@
         if (navigator.clipboard) navigator.clipboard.writeText(v).then(function () { copy.textContent = 'Copié'; setTimeout(function () { copy.textContent = 'Copier'; }, 1200); });
         return;
       }
+      var certBtn = e.target.closest('[data-cert]');
+      if (certBtn) { openCertificat(certBtn); return; }
       var act = e.target.closest('[data-acc]');
       if (act && act.getAttribute('data-acc') === 'profile') { openProfile(act.getAttribute('data-id')); return; }
       if (act) onAccountAction(act);

@@ -1,6 +1,6 @@
-/* BOXING TROPHY 20 — le pass combattant du sas licence.
-   Suit la souris (ou le doigt), se balance quand on ne le touche pas, grave le numéro de licence
-   pendant la saisie, tamponne « Validée » à 6-7 chiffres, se retourne sur la licence loisir quand on répond « Non ». */
+/* BOXING TROPHY 20 — le pass combattant de l'identification.
+   Suit la souris (ou le doigt), se balance quand on ne le touche pas, se retourne sur la cotisation
+   annuelle quand elle est à régler, tamponne « Validée » quand cotisation et certificat sont en règle. */
 (function () {
   'use strict';
   var pass = document.getElementById('fightPass');
@@ -9,11 +9,8 @@
   var edge = pass.querySelector('.pass-edge');
   var burst = pass.querySelector('.pass-burst');
   var slots = Array.prototype.slice.call(pass.querySelectorAll('[data-pass-digits] i'));
-  var input = document.getElementById('gateNumeroLicence');
-  var cont = document.getElementById('gateLicenceContinue');
   var section = document.getElementById('licence') || pass;
   var reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  var RE = /^\d{6,7}$/;
 
   // épaisseur : 9 tranches entre les deux faces
   for (var z = -4; z <= 4; z++) {
@@ -23,45 +20,36 @@
     edge.appendChild(s);
   }
 
-  /* ── Le numéro se grave chiffre par chiffre ── */
-  var last = '';
+  /* ── Le pass suit l'identification (inscription-t20.js appelle BT20Pass.show) ──
+     cotisation à régler : verso « Cotisation annuelle 50 € » · réglée : tampon « Réglée »
+     inscription complète (cotisation + certificat) : recto, saison gravée, tampon « Validée » */
   function render(val, animate) {
-    val = String(val || '').replace(/\D/g, '').slice(0, 7);
+    val = String(val || '').slice(0, slots.length);
     slots.forEach(function (el, i) {
       var ch = val.charAt(i);
       el.textContent = ch || '–';
       el.classList.toggle('on', !!ch);
-      if (animate && ch && i >= last.length) { el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop'); }
+      if (animate && ch) { el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop'); }
     });
-    if (animate && val.length > last.length) kick(val.length % 2 ? 7 : -7);
-    var wasValid = pass.getAttribute('data-state') === 'valid';
-    var valid = RE.test(val);
-    if (!pass.classList.contains('is-flipped')) pass.setAttribute('data-state', valid ? 'valid' : 'idle');
-    if (valid && !wasValid && animate) sparks();
-    last = val;
   }
-  if (input) input.addEventListener('input', function () { render(input.value, true); });
-
-  /* ── Oui : recto (numéro) · Non : verso (licence loisir 50 €) ── */
-  document.querySelectorAll('input[name="gateLicencie"]').forEach(function (r) {
-    r.addEventListener('change', function () {
-      var no = r.value === 'Non' && r.checked;
-      pass.classList.toggle('is-flipped', no);
-      pass.setAttribute('data-state', no ? 'idle' : (RE.test(last) ? 'valid' : 'idle'));
-      kick(no ? 0 : 0);
-    });
-  });
-  if (cont) cont.addEventListener('click', function () {
-    if (input && !RE.test(input.value.trim())) { pass.classList.remove('is-shake'); void pass.offsetWidth; pass.classList.add('is-shake'); }
-  });
+  function show(st) {
+    var prev = pass.getAttribute('data-state');
+    if (!st) { pass.classList.remove('is-flipped'); pass.setAttribute('data-state', 'idle'); render('', false); return; }
+    if (st.cotisation && st.certificat) {
+      pass.classList.remove('is-flipped');
+      render('2026-27', prev !== 'valid');
+      pass.setAttribute('data-state', 'valid');
+      if (prev !== 'valid') { kick(7); sparks(); }
+    } else {
+      pass.classList.add('is-flipped');
+      pass.setAttribute('data-state', st.cotisation ? 'paid' : 'idle');
+      if (st.cotisation && prev !== 'paid') { kick(-7); sparks(); }
+    }
+  }
+  function shake() { pass.classList.remove('is-shake'); void pass.offsetWidth; pass.classList.add('is-shake'); }
   pass.addEventListener('animationend', function (e) { if (e.animationName === 'pass-shake') pass.classList.remove('is-shake'); });
-
-  // Retour sur la page avec un sas déjà franchi : le pass l'affiche
-  try {
-    var g = window.BT20LicenceGate && window.BT20LicenceGate.readGate();
-    if (g && g.kind === 'existing' && RE.test(String(g.numeroLicence || ''))) render(g.numeroLicence, false);
-    else if (g && g.kind === 'paid_50') { pass.classList.add('is-flipped'); pass.setAttribute('data-state', 'paid'); }
-  } catch (e) {}
+  window.BT20Pass = { show: show, shake: shake };
+  setTimeout(function () { try { if (window.BT20Inscription) show(window.BT20Inscription.status()); } catch (e) {} }, 0);
 
   /* ── Étincelles rouges à gauche, bleues à droite ── */
   function sparks() {

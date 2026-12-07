@@ -291,6 +291,9 @@
       });
     }
 
+    initTabs();
+    initCertificat(sess);
+
     document.getElementById('logoutBtn').addEventListener('click', async function () {
       await sb.auth.signOut();
       location.replace('/connexion');
@@ -307,6 +310,83 @@
       await sb.auth.signOut();
       location.replace('/');
     });
+  }
+
+  /* Onglets « Mon profil » / « Certificat médical » (#certificat ouvre directement le second) */
+  function initTabs() {
+    var tabs = document.getElementById('accTabs');
+    if (!tabs) return;
+    tabs.hidden = false;
+    var profil = ['profileForm', 'passwordForm', 'dangerZone'];
+    function show(name) {
+      tabs.querySelectorAll('button').forEach(function (b) {
+        var on = b.getAttribute('data-tab') === name;
+        b.classList.toggle('is-on', on);
+        b.setAttribute('aria-selected', on ? 'true' : 'false');
+      });
+      profil.forEach(function (id) { var el = document.getElementById(id); if (el) el.hidden = name !== 'profil'; });
+      var cert = document.getElementById('certPanel');
+      if (cert) cert.hidden = name !== 'certificat';
+    }
+    tabs.addEventListener('click', function (e) {
+      var b = e.target.closest('button[data-tab]');
+      if (!b) return;
+      var name = b.getAttribute('data-tab');
+      show(name);
+      history.replaceState(null, '', name === 'certificat' ? '#certificat' : location.pathname + location.search);
+    });
+    show(location.hash === '#certificat' ? 'certificat' : 'profil');
+  }
+
+  /* Certificat médical : dépôt sur la fiche TrophyRec (stockage privé, accès équipe uniquement) */
+  function initCertificat(sess) {
+    var panel = document.getElementById('certPanel');
+    if (!panel || typeof BT20Certificat === 'undefined') return;
+    var btn = document.getElementById('certBtn');
+    var input = document.getElementById('certFile');
+    var certMsg = document.getElementById('certMsg');
+    function line(id, text, ok) {
+      var li = document.getElementById(id);
+      if (!li) return;
+      li.className = ok ? 'ok' : (ok === false ? 'todo' : '');
+      li.querySelector('span').textContent = text;
+    }
+    async function refresh() {
+      var r = await fetch('/api/trophyrec/accounts', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + sess.access_token },
+        body: JSON.stringify({ action: 'participant_status' })
+      });
+      var st = await r.json().catch(function () { return {}; });
+      if (!r.ok) {
+        line('certCotisation', '—');
+        line('certState', st.error || 'Statut indisponible', false);
+        return;
+      }
+      line('certCotisation', st.cotisation ? 'Réglée · saison ' + st.season : 'À régler (50 €) lors de l\'inscription', !!st.cotisation);
+      line('certState', st.certificat
+        ? 'Enregistré' + (st.certificat_at ? ' le ' + BT20Certificat.fmtDate(st.certificat_at) : '') + (st.certificat_name ? ' · ' + st.certificat_name : '')
+        : 'À déposer', !!st.certificat);
+      btn.textContent = st.certificat ? 'Remplacer mon certificat' : 'Déposer mon certificat';
+    }
+    btn.addEventListener('click', function () { input.click(); });
+    input.addEventListener('change', async function () {
+      var file = input.files && input.files[0];
+      if (!file) return;
+      btn.disabled = true;
+      msg(certMsg, 'Envoi de « ' + file.name + ' »…', true);
+      try {
+        await BT20Certificat.upload(file, { accessToken: sess.access_token });
+        msg(certMsg, 'Certificat enregistré sur ta fiche TrophyRec.', true);
+        await refresh();
+      } catch (e) {
+        msg(certMsg, e.message || 'Envoi impossible. Réessaie.');
+      } finally {
+        btn.disabled = false;
+        input.value = '';
+      }
+    });
+    refresh();
   }
 
   document.addEventListener('DOMContentLoaded', function () {

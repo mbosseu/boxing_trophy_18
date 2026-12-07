@@ -8,7 +8,11 @@
  *  - forgot    : envoie par Brevo un lien pour choisir un nouveau mot de passe.
  *
  * Actions admin (cookie session boutique, meme email / mot de passe que BOXPLUS /admin) :
- *  - list, create, verify_licence, refuse_licence, close, activate, resend, delete, update_profile
+ *  - list, create, verify_licence, refuse_licence, close, activate, resend, delete, update_profile,
+ *    certificat_url (lien temporaire vers le certificat medical)
+ *
+ * Inscription Trophy 20 (api/_lib/participant.js) : identify, cotisation_start, cotisation_confirm,
+ *  certificat_upload, participant_status, register.
  *
  * Le numero de licence n'est verifie que sur le format ici : le controle reel se fait
  * dans le back office (licence validee ou refusee, compte ferme si fausse licence).
@@ -24,6 +28,7 @@ const {
 const { archiveAndSoftDelete, excludeDeleted } = require('../../lib/soft-delete');
 const { sendEmailViaBrevo, isConfigured } = require('../../lib/brevo-send');
 const TR = require('../../trophyrec.js');
+const participant = require('../_lib/participant');
 
 const BAN_FOREVER = '876000h';
 const LICENCE_RE = /^\d{6,7}$/;
@@ -502,7 +507,8 @@ async function actDelete(supabase, body) {
   return [200, { ok: true, kept: true }];
 }
 
-const PUBLIC = { provision: actProvision, forgot: actForgot };
+// Inscription Trophy 20 (charte) : identification, cotisation, certificat medical, confirmation.
+const PUBLIC = Object.assign({ provision: actProvision, forgot: actForgot }, participant.publicActions({ provision: actProvision }));
 const ADMIN = {
   admin_login: async function () { return [200, { ok: true }]; },
   list: actList,
@@ -514,7 +520,8 @@ const ADMIN = {
   resend: actResend,
   delete: actDelete,
   update_profile: actUpdateProfile,
-  welcome: actWelcome
+  welcome: actWelcome,
+  certificat_url: participant.adminActions.certificat_url
 };
 
 module.exports = async function handler(req, res) {
@@ -553,9 +560,12 @@ module.exports = async function handler(req, res) {
       fn = ADMIN[action];
     }
     if (!fn) return json(res, 400, { error: 'Action inconnue' });
-    const out = await fn(supabase, body);
+    const out = await fn(supabase, body, req);
     return json(res, out[0], out[1]);
   } catch (e) {
+    if (e.message === 'sql_missing') {
+      return json(res, 503, { error: 'Base pas encore à jour : passez schema-inscription-t20.sql dans Supabase.' });
+    }
     if (e.message === 'session_secret_missing') {
       return json(res, 503, { error: 'SESSION_SECRET manquant (meme secret que la boutique)' });
     }

@@ -23,8 +23,8 @@ document.addEventListener('DOMContentLoaded', async () => {
   initAnchorScroll();
   initCountdown();
   initScrollReveal();
-  if (typeof BT20LicenceGate !== 'undefined') {
-    BT20LicenceGate.init();
+  if (typeof BT20Inscription !== 'undefined') {
+    BT20Inscription.init();
   }
   if (typeof BT18RegistrationGate !== 'undefined') {
     try {
@@ -379,23 +379,8 @@ function initForm() {
   document.querySelectorAll('.btn-next').forEach(btn => {
     btn.addEventListener('click', async () => {
       const nextStep = parseInt(btn.dataset.next, 10);
-      if (currentStep === 1) {
-        btn.disabled = true;
-        const initialText = btn.textContent;
-        btn.textContent = 'Vérification...';
-        try {
-          const isValid = await validateStep1Async();
-          if (isValid) {
-            goToStep(nextStep);
-          }
-        } finally {
-          btn.disabled = false;
-          btn.textContent = initialText;
-        }
-      } else {
-        if (validateStep(currentStep)) {
-          goToStep(nextStep);
-        }
+      if (validateStep(currentStep)) {
+        goToStep(nextStep);
       }
     });
   });
@@ -412,15 +397,14 @@ function initForm() {
   // Form submission
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
-    if (validateStep(3)) {
-      const step1Ok = await validateStep1Async();
-      if (!step1Ok) {
-        goToStep(1);
-        return;
-      }
-      submitForm();
-    }
+    if (!validateStep(4)) return;
+    if (!validateStep(1)) { goToStep(1); return; }
+    if (!validateStep(3)) { goToStep(3); return; }
+    submitForm();
   });
+
+  // Utilisé par inscription-t20.js (déjà inscrit sans certificat -> étape certificat)
+  window.BT20GoToStep = goToStep;
 
   function goToStep(step) {
     // Update form steps
@@ -469,6 +453,19 @@ function initForm() {
     }
 
     if (step === 3) {
+      // Certificat médical : déjà sur la fiche ou déposé à cette étape
+      const hasCert = typeof BT20Inscription !== 'undefined' && BT20Inscription.hasCertificat();
+      if (!hasCert) {
+        const certErr = document.getElementById('certificat-error');
+        if (certErr) certErr.textContent = 'Dépose ton certificat médical pour continuer';
+        showError('certificat-error');
+        valid = false;
+      } else {
+        hideError('certificat-error');
+      }
+    }
+
+    if (step === 4) {
       valid = validateField('club') && valid;
       valid = validateField('categoriePoids') && valid;
 
@@ -567,69 +564,6 @@ function initForm() {
     return true;
   }
 
-  async function checkDuplicates(emailVal, phoneVal) {
-    const clean = (num) => num ? num.replace(/[\s.\-_()+]/g, '') : '';
-    const inputPhoneClean = clean(phoneVal);
-    const inputEmailClean = emailVal.toLowerCase().trim();
-    
-    let registrations = [];
-    
-    if (typeof supabaseClient !== 'undefined' && supabaseClient) {
-      try {
-        let { data, error } = await supabaseClient
-          .from('registrations')
-          .select('email, telephone')
-          .eq('edition', 't20');
-        // Colonne edition absente tant que le SQL n'est pas passe
-        if (error && /edition/i.test(error.message || '')) {
-          ({ data, error } = await supabaseClient.from('registrations').select('email, telephone'));
-        }
-        if (error) throw error;
-        if (data) registrations = data;
-      } catch (err) {
-        console.error("Error checking duplicates from Supabase, relying on LocalStorage:", err);
-        registrations = JSON.parse(localStorage.getItem('boxingtrophy18_registrations') || '[]');
-      }
-    } else {
-      registrations = JSON.parse(localStorage.getItem('boxingtrophy18_registrations') || '[]');
-    }
-    
-    const isEmailDup = registrations.some(r => r.email && r.email.toLowerCase().trim() === inputEmailClean);
-    const isPhoneDup = registrations.some(r => r.telephone && clean(r.telephone) === inputPhoneClean);
-    
-    return { isEmailDup, isPhoneDup };
-  }
-
-  async function validateStep1Async() {
-    hideError('email-duplicate-error');
-    hideError('telephone-duplicate-error');
-    const already = document.getElementById('alreadyRegistered');
-    if (already) already.hidden = true;
-    
-    const isBasicValid = validateStep(1);
-    if (!isBasicValid) return false;
-    
-    const emailVal = getValue('email');
-    const phoneVal = getValue('telephone');
-    
-    const { isEmailDup, isPhoneDup } = await checkDuplicates(emailVal, phoneVal);
-    
-    let ok = true;
-    if (isEmailDup) {
-      showError('email-duplicate-error');
-      document.getElementById('email').classList.add('error');
-      ok = false;
-    }
-    if (isPhoneDup) {
-      showError('telephone-duplicate-error');
-      document.getElementById('telephone').classList.add('error');
-      ok = false;
-    }
-    // Déjà inscrit : on rassure et on montre la suite plutôt qu'une simple erreur
-    if (!ok && already) already.hidden = false;
-    return ok;
-  }
-
   function validateRadio(name, errorId) {
     const checked = document.querySelector(`input[name="${name}"]:checked`);
     if (!checked) {
@@ -697,122 +631,85 @@ function initForm() {
       }
     }
 
-    const gate =
-      typeof BT20LicenceGate !== 'undefined' ? BT20LicenceGate.readGate() : null;
-    const licenceGateValue =
-      (document.getElementById('licenceGate') || {}).value ||
-      (gate && gate.kind) ||
-      '';
-    const numeroLicenceValue = (
-      getValue('numeroLicence') ||
-      (gate && gate.numeroLicence) ||
-      ''
-    ).replace(/\D/g, '');
-    if (licenceGateValue === 'existing' && !/^\d{6,7}$/.test(numeroLicenceValue)) {
+    function release() {
       if (submitBtn) {
         submitBtn.disabled = false;
         submitBtn.textContent = originalBtnText;
       }
-      return;
-    }
-    if (licenceGateValue !== 'existing' && licenceGateValue !== 'paid_50') {
-      if (submitBtn) {
-        submitBtn.disabled = false;
-        submitBtn.textContent = originalBtnText;
-      }
-      return;
-    }
-    // Licence payee au club : engagement obligatoire a faire la licence FFBoxe avant le 10 decembre
-    const engageBox = document.getElementById('engagementFFB');
-    if (licenceGateValue === 'paid_50' && engageBox && !engageBox.checked) {
-      const err = document.getElementById('engagementFFB-error');
-      if (err) err.classList.add('visible');
-      engageBox.focus();
-      if (submitBtn) {
-        submitBtn.disabled = false;
-        submitBtn.textContent = originalBtnText;
-      }
-      return;
     }
 
     // Garde-fou : jamais d'inscription d'un mineur, meme si l'etape 1 a ete contournee.
     if (!validateAgeField('dateNaissance')) {
       goToStep(1);
-      if (submitBtn) {
-        submitBtn.disabled = false;
-        submitBtn.textContent = originalBtnText;
+      release();
+      return;
+    }
+
+    const submitErr = document.getElementById('submit-error');
+    if (submitErr) submitErr.classList.remove('visible');
+
+    const st = typeof BT20Inscription !== 'undefined' ? BT20Inscription.status() : null;
+    if (!st || !st.token) {
+      release();
+      if (typeof BT20Inscription !== 'undefined') BT20Inscription.expire();
+      return;
+    }
+
+    // Enregistrement cote serveur : cotisation et certificat reverifies sur la fiche TrophyRec,
+    // puis acces a l'espace combattant envoye par e-mail.
+    let result;
+    try {
+      const res = await fetch('/api/trophyrec/accounts', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'register',
+          token: st.token,
+          sexe: getRadioValue('sexe'),
+          email: getValue('email'),
+          telephone: getValue('telephone'),
+          niveau: getValue('niveau'),
+          discipline: getValue('discipline'),
+          club: getValue('club'),
+          categoriePoids: getValue('categoriePoids'),
+          consentementRGPD: document.getElementById('consentementRGPD').checked,
+          photoUrl: photoUrl || null
+        })
+      });
+      result = await res.json().catch(() => ({}));
+      result._status = res.status;
+    } catch (err) {
+      result = { ok: false, error: 'Connexion impossible. Vérifie ton réseau et réessaie.' };
+    }
+    release();
+
+    if (!result.ok) {
+      if (result.expired) {
+        BT20Inscription.expire();
+        return;
+      }
+      if (result.step === 'certificat') {
+        goToStep(3);
+        showError('certificat-error');
+        return;
+      }
+      if (result.step === 'cotisation') {
+        BT20Inscription.expire();
+        return;
+      }
+      const err = document.getElementById('submit-error');
+      if (err) {
+        err.textContent = result.error || 'Inscription impossible. Réessaie dans un instant.';
+        err.classList.add('visible');
       }
       return;
     }
 
-    const formData = {
-      id: generateId(),
-      nom: getValue('nom'),
-      prenom: getValue('prenom'),
-      dateNaissance: getValue('dateNaissance'),
-      sexe: getRadioValue('sexe'),
-      niveau: getValue('niveau'),
-      discipline: getValue('discipline'),
-      licencie: licenceGateValue === 'existing' ? 'Oui' : 'Non',
-      numeroLicence: licenceGateValue === 'existing' ? numeroLicenceValue : '',
-      licenceGate: licenceGateValue,
-      engagementLicence: licenceGateValue === 'paid_50' && !!(engageBox && engageBox.checked),
-      club: getValue('club'),
-      categoriePoids: getValue('categoriePoids'),
-      email: getValue('email'),
-      telephone: getValue('telephone'),
-      consentementRGPD: document.getElementById('consentementRGPD').checked,
-      dateInscription: new Date().toISOString(),
-      photoUrl: photoUrl ? photoUrl : null
-    };
-
-    let savedToCloud = false;
-
-    if (typeof supabaseClient !== 'undefined' && supabaseClient) {
-      try {
-        let payload = formData;
-        let { error } = await supabaseClient.from('registrations').insert([payload]);
-        if (error && /licenceGate/i.test(error.message || '')) {
-          payload = Object.assign({}, formData);
-          delete payload.licenceGate;
-          const retry = await supabaseClient.from('registrations').insert([payload]);
-          error = retry.error;
-        }
-        if (error) throw error;
-        savedToCloud = true;
-      } catch (err) {
-        console.error("Supabase insert error, falling back to LocalStorage:", err);
-      }
-    }
-
-    if (savedToCloud && formData.email) {
-      // Acces TrophyRec : identifiant + mot de passe provisoire envoyes par mail (licence verifiee ensuite par l'organisation)
-      try {
-        fetch('/api/trophyrec/accounts', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ action: 'provision', email: formData.email }),
-          keepalive: true
-        }).catch(function () {});
-      } catch (e) { /* l'inscription reste valide sans le compte */ }
-    }
-
-    if (submitBtn) {
-      submitBtn.disabled = false;
-      submitBtn.textContent = originalBtnText;
-    }
-
-    if (!savedToCloud) {
-      // Save to localStorage
-      const registrations = JSON.parse(localStorage.getItem('boxingtrophy18_registrations') || '[]');
-      registrations.push(formData);
-      localStorage.setItem('boxingtrophy18_registrations', JSON.stringify(registrations));
-
-      // Run matching
-      runMatching(registrations);
-    }
+    BT20Inscription.markRegistered();
 
     // Show success
+    const title = document.getElementById('formSuccessTitle');
+    if (title && result.message) title.textContent = result.message;
     form.style.display = 'none';
     document.querySelector('.form-steps').style.display = 'none';
     document.getElementById('formSuccess').classList.add('visible');

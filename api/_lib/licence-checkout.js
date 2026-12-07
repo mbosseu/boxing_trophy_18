@@ -1,5 +1,6 @@
 /**
- * Paiement de la licence loisirs Trophy (50 EUR) — encaissé par Noble Art Portésien.
+ * Paiement de la cotisation annuelle Trophy (50 EUR) — encaissé par Noble Art Portésien.
+ * (Produit boutique historique « licence-loisirs-trophy », inchangé.)
  *
  * Utilise les API existantes de la boutique Boxing Center, sans la modifier :
  *   1. POST /api/orders/draft       → dossier « licence-loisirs-trophy », salle Portet
@@ -55,7 +56,7 @@ function validate(body) {
   if (!/^0[67]\d{8}$/.test(data.phone)) errors.push('Téléphone mobile français requis (06 ou 07)');
   const age = ageFrom(data.birthdate);
   if (age == null) errors.push('Date de naissance invalide');
-  else if (age < ADULT_MIN_AGE) errors.push('La licence loisirs est réservée aux majeurs (18 ans et plus)');
+  else if (age < ADULT_MIN_AGE) errors.push('Le Trophy est réservé aux majeurs (18 ans et plus)');
   return { data, errors };
 }
 
@@ -90,6 +91,59 @@ function isPaypalUrl(url) {
   }
 }
 
+/* Cree le dossier boutique puis le paiement PayPal (salle Portet).
+   Renvoie [status, corps] ; en cas de succes le corps contient aussi order_id et access_token,
+   gardes cote serveur pour verifier le paiement aupres de la boutique (jamais envoyes au navigateur). */
+async function createCheckout(data) {
+  try {
+    // 1. Dossier, salle Portet
+    const draft = await boutique('/api/orders/draft', { product_id: PRODUCT_ID, gym: GYM, ...data });
+    if (!draft.json.ok || !draft.json.order_id || !draft.json.access_token) {
+      return [draft.status >= 400 && draft.status < 500 ? 400 : 502, {
+        ok: false,
+        error: shopMessage(draft.json, 'Impossible de créer le dossier de paiement. Réessayez dans un instant.'),
+      }];
+    }
+
+    // 2. Paiement PayPal (compte Portet = Noble Art Portésien), page carte bancaire ouverte d'office
+    const pay = await boutique(`/api/orders/${encodeURIComponent(draft.json.order_id)}/pay`, {
+      token: draft.json.access_token,
+      pay_method: 'paypal',
+      payment_plan: 'once',
+      gym: GYM,
+      paypal_landing: 'billing',
+    });
+
+    // Garde-fou : on ne renvoie le visiteur que vers PayPal. Tout autre moyen est refusé.
+    if (pay.json.ok && pay.json.mode === 'paypal' && isPaypalUrl(pay.json.url)) {
+      return [200, { ok: true, url: pay.json.url, order_id: draft.json.order_id, access_token: draft.json.access_token }];
+    }
+    if (pay.json.mode === 'already_paid') {
+      return [409, { ok: false, error: 'Cette cotisation est déjà payée.' }];
+    }
+    return [502, {
+      ok: false,
+      error: shopMessage(pay.json, 'Le paiement PayPal est momentanément indisponible. Réessayez dans un instant.'),
+    }];
+  } catch (e) {
+    return [502, { ok: false, error: 'La boutique ne répond pas. Réessayez dans un instant.' }];
+  }
+}
+
+/* Statut d'une commande boutique (lecture seule) : true si payee. */
+async function isOrderPaid(orderId, accessToken) {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), TIMEOUT_MS);
+  try {
+    const url = BOUTIQUE_URL + '/api/orders/' + encodeURIComponent(orderId) + '/status?token=' + encodeURIComponent(accessToken);
+    const res = await fetch(url, { headers: { Accept: 'application/json' }, signal: ctrl.signal });
+    const json = await res.json().catch(() => ({}));
+    return Boolean(res.ok && json.ok && json.payment_status === 'paid');
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 module.exports = async function handler(req, res) {
   res.setHeader('Cache-Control', 'no-store');
   if (req.method !== 'POST') {
@@ -104,40 +158,12 @@ module.exports = async function handler(req, res) {
   const { data, errors } = validate(body || {});
   if (errors.length) return res.status(400).json({ ok: false, errors });
 
-  try {
-    // 1. Dossier licence, salle Portet
-    const draft = await boutique('/api/orders/draft', { product_id: PRODUCT_ID, gym: GYM, ...data });
-    if (!draft.json.ok || !draft.json.order_id || !draft.json.access_token) {
-      return res.status(draft.status >= 400 && draft.status < 500 ? 400 : 502).json({
-        ok: false,
-        error: shopMessage(draft.json, 'Impossible de créer le dossier de licence. Réessayez dans un instant.'),
-      });
-    }
-
-    // 2. Paiement PayPal (compte Portet = Noble Art Portésien), page carte bancaire ouverte d'office
-    const pay = await boutique(`/api/orders/${encodeURIComponent(draft.json.order_id)}/pay`, {
-      token: draft.json.access_token,
-      pay_method: 'paypal',
-      payment_plan: 'once',
-      gym: GYM,
-      paypal_landing: 'billing',
-    });
-
-    // Garde-fou : on ne renvoie le visiteur que vers PayPal. Tout autre moyen est refusé.
-    if (pay.json.ok && pay.json.mode === 'paypal' && isPaypalUrl(pay.json.url)) {
-      return res.status(200).json({ ok: true, url: pay.json.url });
-    }
-    if (pay.json.mode === 'already_paid') {
-      return res.status(409).json({ ok: false, error: 'Cette licence est déjà payée.' });
-    }
-    return res.status(502).json({
-      ok: false,
-      error: shopMessage(pay.json, 'Le paiement PayPal est momentanément indisponible. Réessayez dans un instant.'),
-    });
-  } catch (e) {
-    return res.status(502).json({
-      ok: false,
-      error: 'La boutique ne répond pas. Réessayez dans un instant.',
-    });
-  }
+  const out = await createCheckout(data);
+  if (out[1].ok) return res.status(200).json({ ok: true, url: out[1].url });
+  return res.status(out[0]).json(out[1]);
 };
+
+module.exports.validate = validate;
+module.exports.createCheckout = createCheckout;
+module.exports.isOrderPaid = isOrderPaid;
+module.exports.isPaypalUrl = isPaypalUrl;

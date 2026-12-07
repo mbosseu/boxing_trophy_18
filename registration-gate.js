@@ -72,8 +72,9 @@
     if (steps) steps.hidden = true;
     if (form) form.hidden = true;
     if (combatWrap) combatWrap.hidden = false;
-    var warn = document.querySelector('#inscription .licence-warn');
-    if (warn) warn.hidden = true;
+    // Inscriptions fermées : plus d'identification ni de paiement de cotisation à l'étape 1
+    var idCard = document.getElementById('idCard');
+    if (idCard) idCard.hidden = true;
     if (success) success.classList.remove('visible');
     if (closed) closed.hidden = false;
 
@@ -103,11 +104,10 @@
 
     if (form) form.hidden = false;
     if (closed) closed.hidden = true;
-    if (typeof BT20LicenceGate !== 'undefined') {
-      BT20LicenceGate.applyUI();
-    } else if (steps) {
-      steps.hidden = false;
-    }
+    if (steps) steps.hidden = false;
+    var idCard = document.getElementById('idCard');
+    if (idCard) idCard.hidden = false;
+    if (typeof BT20Inscription !== 'undefined') BT20Inscription.render();
 
     document.querySelectorAll('a.nav-cta[href="#inscription"], a.nav-cta[href="#licence"]').forEach(function (a) {
       a.hidden = false;

@@ -136,7 +136,7 @@ html,body{overflow-x:hidden}
 @media (prefers-reduced-motion:reduce){.ch-face,.hint-cue::after{animation:none}}
 </style>
 <link rel="stylesheet" href="poster.css?v=8">
-<link rel="stylesheet" href="gala.css?v=7">
+<link rel="stylesheet" href="gala.css?v=8">
 <link rel="stylesheet" href="night.css?v=19">
 <link rel="icon" type="image/png" href="image/logo_boxing_center.png">
 <meta name="description" content="Boxing Center Trophy 20 — boxe anglaise et pieds-poings. Samedi 12 décembre 2026 à 19 h au Boxing Center de Portet-sur-Garonne. Réservé aux membres.">
@@ -200,7 +200,7 @@ html,body{overflow-x:hidden}
   <nav class="top-links" aria-label="Navigation">
     <a href="#infos-cles">La soirée</a>
     <a href="#carte-combats">Programme</a>
-    <a href="#licence">Licence</a>
+    <a href="#licence">Cotisation</a>
     <a href="/classement">TrophyRec</a>
     <a href="#licence" class="nav-cta">S'inscrire</a>
   </nav>
@@ -217,7 +217,7 @@ html,body{overflow-x:hidden}
     <a href="#galerie"><small>05</small>Galerie</a>
     <a href="#carte-combats" id="navCarteCombats"><small>06</small>Carte des combats</a>
     <a href="#infos"><small>07</small>Infos pratiques</a>
-    <a href="#licence"><small>08</small>Licence</a>
+    <a href="#licence"><small>08</small>Cotisation</a>
     <a href="/classement"><small>09</small>TrophyRec</a>
     <a href="#licence" class="nav-cta">S'inscrire au combat</a>
   </div>
@@ -457,55 +457,52 @@ html,body{overflow-x:hidden}
     </div>
   </section>
 
-  <!-- 09 · Licence (sas) -->
+  <!-- 09 · Identification (charte Trophy 20 : nom, prénom, date de naissance → fiche TrophyRec, cotisation, certificat) -->
   <section class="g-panel" id="licence">
     <div class="g-licence">
       <div class="reveal">
         <p class="g-cap">Etape 1</p>
         <h2 class="g-title">Je souhaite participer au <span class="g-gold">Trophy 20</span></h2>
-        <p class="g-lead">Avant l'inscription combat : licence en cours de validité, ou cotisation loisirs 50&nbsp;€. Sans numéro valide ou sans paiement, le formulaire n'est pas accessible.</p>
-        <div class="licence-gate" id="licenceGateCard">
-          <div class="form-group">
-            <span class="form-label">Etes-vous titulaire d'une licence en cours de validité&nbsp;? <span class="required">*</span></span>
-            <div class="form-radio-group">
-              <label class="form-radio-label yes-license"><input type="radio" name="gateLicencie" value="Oui"><span class="radio-card-content"><span class="radio-card-title">Oui</span><span class="radio-card-desc">Licence FFB ou FFKMDA</span></span></label>
-              <label class="form-radio-label no-license"><input type="radio" name="gateLicencie" value="Non"><span class="radio-card-content"><span class="radio-card-title">Non</span><span class="radio-card-desc">Payer 50&nbsp;€ puis s'inscrire</span></span></label>
-            </div>
-            <div class="form-error" id="gateLicencie-error">Indiquez si vous etes licencie</div>
-          </div>
-          <div class="licence-gate-panel" id="licenceGateYes">
-            <div class="form-group">
-              <label class="form-label" for="gateNumeroLicence">Numero de licence <span class="required">*</span></label>
-              <input type="text" class="form-input" id="gateNumeroLicence" name="gateNumeroLicence" inputmode="numeric" pattern="[0-9]{6,7}" maxlength="7" autocomplete="off" placeholder="6 ou 7 chiffres">
-              <div class="form-error" id="gateNumeroLicence-error">Saisissez uniquement 6 ou 7 chiffres, sans lettres.</div>
-              <p class="licence-help">Vous ne connaissez pas votre numero de licence&nbsp;? Veuillez vous rapprocher de votre manager de salle. Mehdi&nbsp;: <a href="tel:+33772254117">07 72 25 41 17</a>.</p>
-            </div>
-            <div class="g-actions">
-              <button type="button" class="btn btn-primary" id="gateLicenceContinue">Valider et s'inscrire</button>
-            </div>
-          </div>
-          <div class="licence-gate-panel" id="licenceGateNo">
-            <!-- Paiement licence : PayPal du club Noble Art Portésien (salle Portet), via l'API /api/licence/checkout. -->
-            <div class="licence-pay-content">
-            <p class="g-note">Licence FFB Boxe Loisir : <b>50&nbsp;€</b> payés au club. Juste après le paiement, tu reçois un e-mail avec le certificat médical et la marche à suivre sur le site de la FFBoxe. Le paiement débloque l'inscription combat dans ce navigateur.</p>
-            <ol class="g-steps">
-              <li><b>Payer</b><span>50&nbsp;€ au club sur la boutique Boxing Center (coût de ta licence Boxe Loisir).</span></li>
-              <li><b>Recevoir le mail</b><span>Facture, certificat médical à télécharger et marche à suivre FFBoxe.</span></li>
-              <li><b>Faire remplir</b><span>Le certificat médical, signé et tamponné par ton médecin.</span></li>
-              <li><b>Faire ta licence en ligne</b><span>Sur Mon Espace FFBoxe, club <strong>NOBLE ART PORTÉSIEN</strong>, au plus tard le <strong>10 décembre 2026</strong>. Sinon, pas de combat.</span></li>
-            </ol>
-            <p class="g-note">Un <a href="/licence" style="color:var(--g-gold-2);font-weight:600">tutoriel pas à pas</a> t'explique chaque écran du site de la Fédération. Quand on te demande ton club, cherche <strong>Noble Art Portésien</strong>.</p>
-            <div class="licence-pay-form" id="licencePayForm">
-              <div class="form-row">
-                <div class="form-group">
-                  <label class="form-label" for="payPrenom">Prénom <span class="required">*</span></label>
-                  <input type="text" class="form-input" id="payPrenom" autocomplete="given-name" maxlength="60">
-                </div>
-                <div class="form-group">
-                  <label class="form-label" for="payNom">Nom <span class="required">*</span></label>
-                  <input type="text" class="form-input" id="payNom" autocomplete="family-name" maxlength="60">
-                </div>
+        <p class="g-lead">Indique ton nom, ton prénom et ta date de naissance. On retrouve ta fiche TrophyRec et on vérifie ta cotisation annuelle au Trophy.</p>
+        <div class="licence-gate" id="idCard">
+          <form id="idForm" novalidate>
+            <div class="form-row">
+              <div class="form-group">
+                <label class="form-label" for="idNom">Nom <span class="required">*</span></label>
+                <input type="text" class="form-input" id="idNom" autocomplete="family-name" maxlength="60" required>
               </div>
+              <div class="form-group">
+                <label class="form-label" for="idPrenom">Prénom <span class="required">*</span></label>
+                <input type="text" class="form-input" id="idPrenom" autocomplete="given-name" maxlength="60" required>
+              </div>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="idNaissance">Date de naissance <span class="required">*</span></label>
+              <input type="date" class="form-input" id="idNaissance" autocomplete="bday" max="2008-12-12" required>
+              <p class="licence-help">Inscription réservée aux majeurs (18 ans le jour du gala).</p>
+            </div>
+            <div class="form-error" id="id-error" role="alert"></div>
+            <div class="g-actions">
+              <button type="submit" class="btn btn-primary" id="idCheckBtn">Vérifier ma fiche</button>
+            </div>
+          </form>
+
+          <div class="id-result" id="idResult" hidden>
+            <p class="id-hello" id="idHello"></p>
+            <ul class="id-checks">
+              <li id="chkFiche"><span class="id-dot"></span><b>Fiche TrophyRec</b><small></small></li>
+              <li id="chkCotisation"><span class="id-dot"></span><b>Cotisation annuelle</b><small></small></li>
+              <li id="chkCertificat"><span class="id-dot"></span><b>Certificat médical</b><small></small></li>
+            </ul>
+
+            <div class="already-registered" id="idAlready" hidden role="status">
+              <p><strong>Vous êtes déjà enregistré. Félicitations, votre inscription est validée&nbsp;!</strong></p>
+              <p>Ton espace combattant : <a href="/connexion">connexion</a> avec l'e-mail de ton inscription (« Mot de passe oublié » si besoin).</p>
+            </div>
+
+            <!-- Cotisation non payée : 50 € via PayPal du club Noble Art Portésien (boutique Boxing Center, salle Portet) -->
+            <div class="licence-gate-panel" id="idPay">
+              <p class="g-note">Cotisation annuelle au Trophy : <b>50&nbsp;€</b>, payée une fois pour la saison. Elle reste valable pour tes prochaines inscriptions de l'année.</p>
               <div class="form-row">
                 <div class="form-group">
                   <label class="form-label" for="payEmail">E-mail <span class="required">*</span></label>
@@ -516,21 +513,24 @@ html,body{overflow-x:hidden}
                   <input type="tel" class="form-input" id="payTel" autocomplete="tel" maxlength="20" placeholder="06 12 34 56 78">
                 </div>
               </div>
-              <div class="form-group">
-                <label class="form-label" for="payNaissance">Date de naissance <span class="required">*</span></label>
-                <input type="date" class="form-input" id="payNaissance" autocomplete="bday">
+              <div class="form-error" id="pay-error" role="alert"></div>
+              <div class="g-actions">
+                <span class="g-price">50 €</span>
+                <button type="button" class="btn btn-primary" id="payBtn">Payer ma cotisation</button>
               </div>
-              <div class="form-error" id="licencePay-error" role="alert"></div>
             </div>
-            <div class="g-actions">
-              <span class="g-price">50 €</span>
-              <button type="button" class="btn btn-primary" id="licencePayBtn">Payer ma licence</button>
+
+            <div class="licence-gate-panel" id="idContinue">
+              <div class="g-actions">
+                <button type="button" class="btn btn-primary" id="idContinueBtn">Continuer l'inscription</button>
+              </div>
             </div>
-            </div>
+
+            <p class="id-reset"><button type="button" class="btn btn-link" id="idResetBtn">Ce n'est pas moi · recommencer</button></p>
           </div>
         </div>
       </div>
-      <!-- Le pass combattant : il s'écrit pendant qu'on remplit le sas licence -->
+      <!-- Le pass combattant : il se valide pendant l'identification (cotisation, certificat) -->
       <div class="pass reveal" id="fightPass" data-state="idle" aria-hidden="true">
         <div class="pass-aura"></div>
         <div class="pass-tilt">
@@ -543,8 +543,8 @@ html,body{overflow-x:hidden}
               <div class="pf-top"><span class="pf-k"><i></i>Fight pass</span><img class="pf-bc" src="image/night/logo-bc.webp" alt="" width="330" height="160" loading="lazy"></div>
               <div class="pf-title"><span class="pf-chrome">Trophy</span><span class="pf-20">20</span></div>
               <span class="pf-seal"><b>20</b></span>
-              <div class="pf-num"><small>Licence n°</small><span class="pf-digits" data-pass-digits><i>–</i><i>–</i><i>–</i><i>–</i><i>–</i><i>–</i><i>–</i></span></div>
-              <div class="pf-meta"><span>FFB · FFKMDA</span><span>12 · 12 · 2026</span></div>
+              <div class="pf-num"><small>Cotisation</small><span class="pf-digits" data-pass-digits><i>–</i><i>–</i><i>–</i><i>–</i><i>–</i><i>–</i><i>–</i></span></div>
+              <div class="pf-meta"><span>Anglaise · Pieds-poings</span><span>12 · 12 · 2026</span></div>
               <div class="pf-stamp"><b>Validée</b><small>Prêt pour le ring</small></div>
               <div class="pf-sec"></div>
               <div class="pf-holo"></div>
@@ -554,10 +554,10 @@ html,body{overflow-x:hidden}
               <div class="pf-bg pb-bg"></div>
               <span class="pb-stripe"></span>
               <div class="pf-top"><span class="pf-k"><i></i>Fight pass · verso</span><img class="pf-bc" src="image/night/logo-bc.webp" alt="" width="330" height="160" loading="lazy"></div>
-              <div class="pb-title"><span class="pf-chrome">Licence</span><span class="pb-red">loisir</span></div>
+              <div class="pb-title"><span class="pf-chrome">Cotisation</span><span class="pb-red">annuelle</span></div>
               <div class="pb-price"><span>50</span><small>€</small></div>
-              <ol class="pb-steps"><li>Payer la licence</li><li>Formulaire médical</li><li>Tampon du médecin</li><li>Dépôt sur FFBoxe</li></ol>
-              <div class="pf-meta"><span>Boxe loisirs · FFBoxe</span><span>Trophy 20</span></div>
+              <ol class="pb-steps"><li>Identification</li><li>Cotisation 50 €</li><li>Certificat médical</li><li>Inscription validée</li></ol>
+              <div class="pf-meta"><span>Saison 2026-2027</span><span>Trophy 20</span></div>
               <div class="pf-stamp pb-stamp"><b>Réglée</b><small>Inscription ouverte</small></div>
               <div class="pf-sec"></div>
               <div class="pf-holo"></div>
@@ -581,7 +581,7 @@ html,body{overflow-x:hidden}
         <p class="form-deadline-line" id="formDeadlineLine"></p>
         <ul class="form-checklist">
           <li>Débutants et intermédiaires</li>
-          <li>Licence valide, ou cotisation 50&nbsp;€ deja payee</li>
+          <li>Cotisation annuelle 50&nbsp;€ et certificat médical</li>
           <li>Appariement par sexe, poids et niveau</li>
           <li>Ta photo sur l'affiche officielle (optionnel)</li>
         </ul>
@@ -592,23 +592,21 @@ html,body{overflow-x:hidden}
       </aside>
 
       <div class="form-container reveal" id="combatFormWrap" hidden>
-        <p class="licence-warn">Meme apres inscription, vous ne boxerez pas tant que les demarches FFBoxe ne sont pas terminees. Toute personne non licenciee 48&nbsp;h avant l'evenement (soit le <strong>10 decembre 2026</strong>) sera eliminee du Trophy 20.</p>
         <div class="form-steps">
           <div class="step-indicator active" data-step="1"><div class="step-number">1</div><span class="step-label">Identité</span></div>
           <div class="step-connector"></div>
           <div class="step-indicator" data-step="2"><div class="step-number">2</div><span class="step-label">Sportif</span></div>
           <div class="step-connector"></div>
-          <div class="step-indicator" data-step="3"><div class="step-number">3</div><span class="step-label">Finalisation</span></div>
+          <div class="step-indicator" data-step="3"><div class="step-number">3</div><span class="step-label">Certificat</span></div>
+          <div class="step-connector"></div>
+          <div class="step-indicator" data-step="4"><div class="step-number">4</div><span class="step-label">Finalisation</span></div>
         </div>
 
         <div class="form-card">
           <form id="registrationForm" novalidate>
-            <input type="hidden" id="licencie" name="licencie" value="">
-            <input type="hidden" id="numeroLicence" name="numeroLicence" value="">
-            <input type="hidden" id="licenceGate" name="licenceGate" value="">
             <div class="form-step active" data-step="1">
               <h3 class="form-step-title">Identité</h3>
-              <p class="form-step-desc">Vos informations personnelles</p>
+              <p class="form-step-desc">Nom, prénom et date de naissance viennent de ta fiche vérifiée</p>
               <div class="form-row">
                 <div class="form-group">
                   <label class="form-label" for="nom">Nom <span class="required">*</span></label>
@@ -642,21 +640,12 @@ html,body{overflow-x:hidden}
                   <label class="form-label" for="email">Adresse e-mail <span class="required">*</span></label>
                   <input type="email" class="form-input" id="email" name="email" placeholder="exemple@mail.com" autocomplete="email" required>
                   <div class="form-error" id="email-error">Veuillez saisir une adresse e-mail valide</div>
-                  <div class="form-error" id="email-duplicate-error">Déjà inscrit(e) au Trophy 20 avec cet e-mail</div>
                 </div>
                 <div class="form-group">
                   <label class="form-label" for="telephone">Téléphone <span class="required">*</span></label>
                   <input type="tel" class="form-input" id="telephone" name="telephone" placeholder="06 12 34 56 78" autocomplete="tel" required>
                   <div class="form-error" id="telephone-error">Veuillez saisir un numéro de téléphone valide</div>
-                  <div class="form-error" id="telephone-duplicate-error">Déjà inscrit(e) au Trophy 20 avec ce numéro</div>
                 </div>
-              </div>
-              <div class="already-registered" id="alreadyRegistered" hidden role="status">
-                <p><strong>C'est tout bon : ton inscription au Trophy 20 est déjà enregistrée.</strong> Rien à refaire ici.</p>
-                <ul>
-                  <li><strong>Licence payée au club ?</strong> Il te reste à faire ta licence en ligne sur Mon Espace FFBoxe, club <strong>Noble Art Portésien</strong>, avant le 10 décembre : <a href="/licence">suis le tutoriel pas à pas</a>.</li>
-                  <li><strong>Ton espace combattant</strong> : identifiant et mot de passe envoyés par mail après l'inscription (regarde aussi les spams). Pas reçu ? <a href="/connexion">« Mot de passe oublié »</a> avec ton e-mail.</li>
-                </ul>
               </div>
               <div class="form-nav"><div></div><button type="button" class="btn btn-next" data-next="2">Suivant →</button></div>
             </div>
@@ -680,6 +669,24 @@ html,body{overflow-x:hidden}
             </div>
 
             <div class="form-step" data-step="3">
+              <h3 class="form-step-title">Certificat médical</h3>
+              <p class="form-step-desc">Enregistré une fois sur ta fiche TrophyRec, visible uniquement par l'équipe du Trophy</p>
+              <div class="cert-box is-ok" id="certDone" hidden>
+                <span class="state-mark state-mark-ok" aria-hidden="true">✓</span>
+                <p id="certDoneInfo">Certificat médical enregistré sur ta fiche TrophyRec. Rien à redéposer.</p>
+              </div>
+              <div class="cert-box" id="certTodo">
+                <p>Dépose ton certificat médical de non contre-indication à la pratique de la boxe en compétition : <b>PDF ou photo</b> (JPG, PNG, HEIC), 3&nbsp;Mo maximum.</p>
+                <input type="file" id="certFile" class="visually-hidden" accept="application/pdf,image/jpeg,image/png,image/webp,image/heic,image/heif">
+                <button type="button" class="btn btn-ghost btn-sm" id="certBtn">Déposer mon certificat</button>
+                <p class="form-hint-photo" id="certStatus" role="status"></p>
+                <p class="licence-help">Tu peux aussi le déposer plus tard depuis ton espace combattant, onglet « Certificat médical ».</p>
+              </div>
+              <div class="form-error" id="certificat-error" role="alert">Dépose ton certificat médical pour continuer</div>
+              <div class="form-nav"><button type="button" class="btn btn-prev" data-prev="2">← Retour</button><button type="button" class="btn btn-next" data-next="4">Suivant →</button></div>
+            </div>
+
+            <div class="form-step" data-step="4">
               <h3 class="form-step-title">Informations complémentaires</h3>
               <p class="form-step-desc">Dernières informations pour finaliser</p>
               <div class="form-row">
@@ -710,15 +717,12 @@ html,body{overflow-x:hidden}
                 </div>
                 <p id="regPhotoStatus" class="form-hint-photo reg-photo-status"></p>
               </div>
-              <div class="form-group" id="engagementFFBGroup" hidden>
-                <label class="form-checkbox-label"><input type="checkbox" name="engagementFFB" id="engagementFFB"> Je m'engage à faire ma licence en ligne sur Mon Espace FFBoxe, club <strong>Noble Art Portésien</strong>, au plus tard le <strong>10 décembre 2026</strong>. Sans licence validée à cette date, je ne pourrai pas boxer. <a href="/licence" target="_blank" rel="noopener" style="color:var(--g-gold-2)">Voir le tutoriel</a></label>
-                <div class="form-error" id="engagementFFB-error">Cet engagement est obligatoire pour boxer au Trophy 20</div>
-              </div>
               <div class="form-group">
                 <label class="form-checkbox-label"><input type="checkbox" name="consentementRGPD" id="consentementRGPD" required> J'accepte que mes données soient traitées dans le cadre du Boxing Trophy 20, conformément au RGPD.</label>
                 <div class="form-error" id="consentementRGPD-error">Vous devez accepter les conditions</div>
               </div>
-              <div class="form-nav"><button type="button" class="btn btn-prev" data-prev="2">← Retour</button><button type="submit" class="btn btn-submit">Valider l'inscription</button></div>
+              <div class="form-error" id="submit-error" role="alert"></div>
+              <div class="form-nav"><button type="button" class="btn btn-prev" data-prev="3">← Retour</button><button type="submit" class="btn btn-submit">Valider l'inscription</button></div>
             </div>
           </form>
 
@@ -731,8 +735,8 @@ html,body{overflow-x:hidden}
 
           <div class="form-success" id="formSuccess">
             <span class="state-mark state-mark-ok" aria-hidden="true">✓</span>
-            <h3>Inscription confirmée&nbsp;!</h3>
-            <p>Merci pour votre inscription au Boxing Trophy 20.<br>Vous serez contacté(e) prochainement. Préparez-vous&nbsp;!</p>
+            <h3 id="formSuccessTitle">Félicitations, votre inscription au Boxing Center Trophy 20 est validée&nbsp;!</h3>
+            <p>Vous serez contacté(e) prochainement. Préparez-vous&nbsp;!</p>
             <p class="g-note">Vous allez recevoir par e-mail votre identifiant et un mot de passe provisoire pour votre <a href="/connexion" style="color:var(--g-gold-2)">espace combattant</a>. Pensez à regarder dans les spams.</p>
           </div>
         </div>
@@ -744,7 +748,7 @@ html,body{overflow-x:hidden}
     <img src="image/intro/lk-full-sm.webp" alt="Champions — Boxing Trophy" class="g-footer-logo" loading="lazy">
     <p>Boxing Center Trophy 20 · Samedi 12 décembre 2026 · 19 h · Boxing Center, 61 route d'Espagne, 31120 Portet-sur-Garonne · Réservé aux membres</p>
     <nav class="g-footer-nav" aria-label="Liens du pied de page">
-      <a href="#carte-combats">Programme</a><a href="#infos">Infos pratiques</a><a href="#licence">Licence</a><a href="/classement">TrophyRec</a><a href="#licence">Inscription</a>
+      <a href="#carte-combats">Programme</a><a href="#infos">Infos pratiques</a><a href="#licence">Cotisation</a><a href="/classement">TrophyRec</a><a href="#licence">Inscription</a>
     </nav>
     <p class="g-copy">© 2026 Boxing Center — Boxing Trophy 20 · <a href="#">Confidentialité &amp; RGPD</a></p>
     <p class="ai-dev-credit" aria-hidden="true">chef equipe dev : <a href="https://fr.linkedin.com/in/germain-raphael-angoula-onambele-a6b858395" rel="noopener noreferrer">Angoula Onambele Germain Raphael</a> · dev : mbosseu brad bruel</p>
@@ -1241,11 +1245,12 @@ html,body{overflow-x:hidden}
 <script src="cloudinary-config.js?v=4"></script>
 <script src="poster.js?v=10"></script>
 <script src="published-matches.js?v=2"></script>
-<script src="registration-gate.js?v=2"></script>
+<script src="registration-gate.js?v=3"></script>
 <script src="home-combats.js"></script>
-<script src="licence-gate.js?v=3"></script>
-<script src="pass.js?v=3" defer></script>
-<script src="app.js?v=16"></script>
+<script src="certificat-upload.js?v=1"></script>
+<script src="inscription-t20.js?v=1"></script>
+<script src="pass.js?v=4" defer></script>
+<script src="app.js?v=17"></script>
 <script src="gallery.js?v=2"></script>
 <script src="smoke.js?v=3"></script>
 <script src="night.js?v=4"></script>
