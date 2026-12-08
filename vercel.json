@@ -10,6 +10,38 @@
       "destination": "/api/cloudinary/sign?op=licence-checkout"
     },
     {
+      "source": "/admin/archives/trophy-19",
+      "destination": "/admin.html"
+    },
+    {
+      "source": "/admin/archives",
+      "destination": "/admin.html"
+    },
+    {
+      "source": "/admin/trophyrec",
+      "destination": "/admin.html"
+    },
+    {
+      "source": "/admin/inscriptions",
+      "destination": "/admin.html"
+    },
+    {
+      "source": "/admin/appariement",
+      "destination": "/admin.html"
+    },
+    {
+      "source": "/admin/affiche",
+      "destination": "/admin.html"
+    },
+    {
+      "source": "/admin/whatsapp",
+      "destination": "/admin.html"
+    },
+    {
+      "source": "/admin/parametres",
+      "destination": "/admin.html"
+    },
+    {
       "source": "/admin",
       "destination": "/admin.html"
     },

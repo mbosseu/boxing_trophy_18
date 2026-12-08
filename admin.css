@@ -312,6 +312,7 @@ body {
     border-bottom: 1px solid var(--border);
 }
 
+a.tab-btn { text-decoration: none; }
 .tab-btn {
     display: flex;
     align-items: center;
@@ -348,6 +349,12 @@ body {
 .tab-content.active {
     display: block;
 }
+.archive-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 320px)); gap: 16px; }
+a.archive-card { display: block; text-decoration: none; color: inherit; padding: 20px; }
+a.archive-card h3 { margin: 0 0 8px; font-size: 18px; }
+a.archive-card p { margin: 0; color: var(--text-dim); font-size: 14px; }
+a.archive-card:hover { border-color: var(--gold); }
+.section-desc a { color: var(--gold); }
 
 .section-header {
     display: flex;

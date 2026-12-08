@@ -392,11 +392,7 @@
 
   document.addEventListener('DOMContentLoaded', function () {
     if (!$('tab-t19')) return;
-    document.querySelectorAll('.tab-btn').forEach(function (btn) {
-      btn.addEventListener('click', function () {
-        if (btn.getAttribute('data-tab') === 't19' && !loaded) load();
-      });
-    });
+    if ($('tab-t19').classList.contains('active') && !loaded) load();
     $('t19Search').addEventListener('input', function () { if (loaded) render(); });
     $('t19Export').addEventListener('click', exportCsv);
     $('t19Refresh').addEventListener('click', load);

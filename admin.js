@@ -193,6 +193,8 @@
         enrichMatchesFromRegistrations();
         renderDashboard();
         updateRegistrationsGateUI();
+        var discQuery = new URLSearchParams(location.search).get('discipline');
+        if (discQuery && $('#filterDiscipline')) $('#filterDiscipline').value = discQuery;
         renderRegistrations();
         await loadMatches();
         renderRecentRegistrations();
@@ -207,6 +209,10 @@
             isInitialized = true;
         }
         renderAfficheTab();
+        if (tabFromPath() === 'whatsapp') {
+            refreshWhatsAppStatus();
+            startWhatsAppPolling();
+        }
         startDataAutoSync();
     }
 
@@ -404,24 +410,52 @@
     let fighterModalContext = { matchKey: null, side: null };
     let matchDetailContext = { matchKey: null };
 
-    tabBtns.forEach(function (btn) {
-        btn.addEventListener('click', function () {
-            const target = btn.dataset.tab;
-            tabBtns.forEach(function (b) { b.classList.remove('active'); });
-            tabContents.forEach(function (tc) { tc.classList.remove('active'); });
-            btn.classList.add('active');
-            document.getElementById('tab-' + target).classList.add('active');
-            if (target === 'affiche') {
-                renderAfficheTab();
-            }
-            if (target === 'whatsapp') {
-                refreshWhatsAppStatus();
-                startWhatsAppPolling();
-            } else {
-                stopWhatsAppPolling();
-            }
+    var ADMIN_PAGES = {
+        dashboard: '/admin',
+        registrations: '/admin/inscriptions',
+        matching: '/admin/appariement',
+        affiche: '/admin/affiche',
+        whatsapp: '/admin/whatsapp',
+        trophyrec: '/admin/trophyrec',
+        archives: '/admin/archives',
+        t19: '/admin/archives/trophy-19',
+        settings: '/admin/parametres'
+    };
+    var ADMIN_TITLES = {
+        dashboard: 'Tableau de bord',
+        registrations: 'Inscriptions',
+        matching: 'Appariement',
+        affiche: 'Affiche et résultats',
+        whatsapp: 'Bot WhatsApp',
+        trophyrec: 'TrophyRec',
+        archives: 'Archives Trophy',
+        t19: 'Trophy 19',
+        settings: 'Paramètres'
+    };
+
+    function tabFromPath() {
+        var path = (location.pathname || '').replace(/\/+$/, '') || '/admin';
+        if (path === '/admin.html') path = '/admin';
+        var found = 'dashboard';
+        Object.keys(ADMIN_PAGES).forEach(function (key) {
+            if (ADMIN_PAGES[key] === path) found = key;
         });
-    });
+        return found;
+    }
+
+    function showTab(target) {
+        if (!document.getElementById('tab-' + target)) target = 'dashboard';
+        tabBtns.forEach(function (b) {
+            var key = b.getAttribute('data-tab');
+            var on = key === target || (target === 't19' && key === 'archives');
+            b.classList.toggle('active', on);
+        });
+        tabContents.forEach(function (tc) { tc.classList.remove('active'); });
+        document.getElementById('tab-' + target).classList.add('active');
+        document.title = (ADMIN_TITLES[target] || 'Admin') + ' — Boxing Trophy 20';
+    }
+
+    showTab(tabFromPath());
 
     // ═══════════════════════════════════════════════════════
     //  DATA
@@ -990,9 +1024,8 @@
                 select.value = btn.getAttribute('data-discipline-filter');
                 select.dispatchEvent(new Event('change'));
             }
-            var tab = document.querySelector('.tab-btn[data-tab="registrations"]');
-            if (tab) tab.click();
-            window.scrollTo({ top: 0, behavior: 'smooth' });
+            var disc = btn.getAttribute('data-discipline-filter') || '';
+            location.href = '/admin/inscriptions?discipline=' + encodeURIComponent(disc);
         });
     }
 
