@@ -6,17 +6,17 @@
     <title>Boxing Trophy 20 — Administration</title>
     <link rel="canonical" href="https://boxing-trophy-20.vercel.app/admin" />
     <meta property="og:url" content="https://boxing-trophy-20.vercel.app/admin" />
-    <link rel="manifest" href="manifest.json">
+    <link rel="manifest" href="/manifest.json">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="apple-mobile-web-app-title" content="BT20 Admin">
-    <link rel="icon" type="image/png" href="image/logo_boxing_center.png" />
-    <link rel="apple-touch-icon" href="image/gala/affiche-trophy-19.jpg">
+    <link rel="icon" type="image/png" href="/image/logo_boxing_center.png" />
+    <link rel="apple-touch-icon" href="/image/gala/affiche-trophy-19.jpg">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="admin.css?v=12">
-    <link rel="stylesheet" href="poster.css?v=8">
+    <link rel="stylesheet" href="/admin.css?v=12">
+    <link rel="stylesheet" href="/poster.css?v=8">
 </head>
 <body>
 
@@ -24,7 +24,7 @@
     <div id="loginScreen" class="login-screen">
         <div class="login-card">
             <div class="login-logo">
-                <img src="image/logo_boxing_center.png" alt="Boxing Center" class="nl-logo-img" style="width:120px;height:auto;margin-bottom:12px;" />
+                <img src="/image/logo_boxing_center.png" alt="Boxing Center" class="nl-logo-img" style="width:120px;height:auto;margin-bottom:12px;" />
                 <h1>BOXING TROPHY <span class="gold">20</span></h1>
                 <p class="login-subtitle">Panneau d'administration</p>
             </div>
@@ -68,7 +68,7 @@
                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" id="refreshBtnIcon"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 11-2.12-9.36L23 10"/></svg>
                     Actualiser
                 </button>
-                <a href="index.html" class="btn btn-outline btn-sm">
+                <a href="/" class="btn btn-outline btn-sm">
                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9l9-7 9 7v11a2 2 0 01-2 2H5a2 2 0 01-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
                     Page d'accueil
                 </a>
@@ -651,7 +651,7 @@
                         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9V2h12v7M6 18H4a2 2 0 01-2-2v-5a2 2 0 012-2h16a2 2 0 012 2v5a2 2 0 01-2 2h-2M6 14h12v8H6v-8z"/></svg>
                         Imprimer tout
                     </button>
-                    <a href="affiche.html" target="_blank" id="viewPublicPosterLink" class="btn btn-outline btn-sm">Voir le site</a>
+                    <a href="/affiche" target="_blank" id="viewPublicPosterLink" class="btn btn-outline btn-sm">Voir le site</a>
                     <button type="button" id="saveDraftBtn" class="btn btn-outline btn-sm" title="Sauvegarde sans afficher sur le site">
                         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 21H5a2 2 0 01-2-2V5a2 2 0 012-2h11l5 5v11a2 2 0 01-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
                         Enregistrer brouillon
@@ -1201,14 +1201,14 @@ create policy "Accès public total" on match_metadata
         </div>
     </div>
 
-    <script src="env-loader.js?v=2"></script>
+    <script src="/env-loader.js?v=2"></script>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-    <script src="supabase-config.js"></script>
-    <script src="cloudinary-config.js?v=4"></script>
-    <script src="poster.js?v=11"></script>
-    <script src="trophyrec.js"></script>
-    <script src="admin.js?v=31"></script>
-    <script src="admin-trophyrec.js?v=11"></script>
-    <script src="admin-t19.js?v=10"></script>
+    <script src="/supabase-config.js"></script>
+    <script src="/cloudinary-config.js?v=4"></script>
+    <script src="/poster.js?v=11"></script>
+    <script src="/trophyrec.js"></script>
+    <script src="/admin.js?v=31"></script>
+    <script src="/admin-trophyrec.js?v=11"></script>
+    <script src="/admin-t19.js?v=10"></script>
 </body>
 </html>

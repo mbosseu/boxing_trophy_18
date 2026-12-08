@@ -435,7 +435,8 @@
 
     function tabFromPath() {
         var path = (location.pathname || '').replace(/\/+$/, '') || '/admin';
-        if (path === '/admin.html') path = '/admin';
+        if (path === '/admin.html' || path === '/admin/index.html') path = '/admin';
+        path = path.replace(/\.html$/, '');
         var found = 'dashboard';
         Object.keys(ADMIN_PAGES).forEach(function (key) {
             if (ADMIN_PAGES[key] === path) found = key;

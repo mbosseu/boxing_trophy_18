@@ -4,7 +4,7 @@
   "private": true,
   "scripts": {
     "dev": "npx --yes serve . -p 3000",
-    "build": "node scripts/generate-env.js",
+    "build": "node scripts/generate-env.js && node scripts/admin-pages.js",
     "config": "node scripts/generate-env.js",
     "test:bot-apis": "node scripts/test-bot-apis.js",
     "registrations:close": "node scripts/set-registrations-open.js false",
