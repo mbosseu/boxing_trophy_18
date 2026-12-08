@@ -359,21 +359,21 @@
             <p id="trAdminStatus" style="font-size:13px;color:var(--text-dim);margin-bottom:16px;"></p>
             <div class="card" style="margin-bottom:16px;padding:16px;" id="trAccountsCard">
                 <h3>Comptes combattants</h3>
-                <p style="font-size:13px;color:var(--text-dim);">Coche « Frais 50 € » pour les boxeurs qui ont vraiment payé la saison 2026-2027. Sans cette case, « Vérifier ma fiche » les envoie au paiement. Le numéro de licence ne débloque plus l'inscription.</p>
+                <p style="font-size:13px;color:var(--text-dim);">Les accès partent seulement si les frais de 50 € sont payés. Coche « Frais 50 € » pour ceux qui ont vraiment réglé la saison 2026-2027. Un numéro de licence ne donne plus d'accès.</p>
                 <div class="stats-grid" id="trAccStats" style="margin:14px 0;"></div>
                 <div class="filters-bar" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px;">
                     <button type="button" class="match-filter-btn is-active" data-accf="all">Tous</button>
-                    <button type="button" class="match-filter-btn" data-accf="a_verifier">Licence à vérifier</button>
+                    <button type="button" class="match-filter-btn" data-accf="pas_payes">Pas payés</button>
                     <button type="button" class="match-filter-btn" data-accf="actif">Actifs</button>
                     <button type="button" class="match-filter-btn" data-accf="ferme">Fermés</button>
                     <button type="button" class="match-filter-btn" data-accf="sans_acces">Sans accès</button>
-                    <input type="search" class="form-input" id="trAccSearch" placeholder="Nom, e-mail, n° de licence…" style="flex:1 1 220px;min-width:180px;">
+                    <input type="search" class="form-input" id="trAccSearch" placeholder="Nom, e-mail…" style="flex:1 1 220px;min-width:180px;">
                     <button type="button" class="btn btn-outline btn-sm" id="trAccRefresh">Actualiser</button>
                 </div>
                 <div class="table-wrapper">
                     <table class="data-table">
-                        <thead><tr><th>Combattant</th><th>Frais 50 €</th><th>Licence</th><th>Vérification</th><th>Compte</th><th>Actions</th></tr></thead>
-                        <tbody id="trAccBody"><tr><td colspan="6" style="color:var(--text-dim)">Ouvrez l'onglet pour charger les comptes.</td></tr></tbody>
+                        <thead><tr><th>Combattant</th><th>Frais 50 €</th><th>Compte</th><th>Actions</th></tr></thead>
+                        <tbody id="trAccBody"><tr><td colspan="4" style="color:var(--text-dim)">Ouvrez l'onglet pour charger les comptes.</td></tr></tbody>
                     </table>
                 </div>
                 <details style="margin-top:16px;">
@@ -382,13 +382,7 @@
                         <label>Prénom <input class="form-input" id="trAccPrenom" required></label>
                         <label>Nom <input class="form-input" id="trAccNom" required></label>
                         <label>E-mail <input class="form-input" id="trAccEmail" type="email" required></label>
-                        <label>N° de licence (facultatif) <input class="form-input" id="trAccLicence" inputmode="numeric" maxlength="7" pattern="[0-9]{6,7}"></label>
-                        <label>Licence
-                            <select class="form-select" id="trAccLicStatus">
-                                <option value="verifiee">Déjà vérifiée</option>
-                                <option value="a_verifier">À vérifier</option>
-                            </select>
-                        </label>
+                        <label style="display:flex;gap:8px;align-items:center;"><input type="checkbox" id="trAccPaid"> Frais 50 € payés</label>
                         <label style="display:flex;gap:8px;align-items:center;"><input type="checkbox" id="trAccSend" checked> Envoyer les accès par mail</label>
                         <button type="submit" class="btn btn-primary btn-sm">Créer le compte</button>
                     </form>
@@ -535,7 +529,6 @@
                             <option value="+91kg">Plus de 91 kg</option>
                         </select>
                     </label>
-                    <label>N° de licence <input id="trEdLicence" class="form-input" inputmode="numeric" maxlength="7"></label>
                     <label style="grid-column:1/-1;">Photo (lien https)
                         <input id="trEdPhoto" class="form-input" placeholder="https://">
                     </label>
@@ -1201,7 +1194,7 @@ create policy "Accès public total" on match_metadata
     <script src="poster.js?v=11"></script>
     <script src="trophyrec.js"></script>
     <script src="admin.js?v=30"></script>
-    <script src="admin-trophyrec.js?v=10"></script>
+    <script src="admin-trophyrec.js?v=11"></script>
     <script src="admin-t19.js?v=9"></script>
 </body>
 </html>

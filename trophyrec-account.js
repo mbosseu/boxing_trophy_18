@@ -161,6 +161,10 @@
         licEl.textContent = 'Frais de participation 2026-2027 : payés';
         licEl.className = 'tr-licence ok';
         licEl.hidden = false;
+      } else if (Object.prototype.hasOwnProperty.call(fighter, 'frais_saison')) {
+        licEl.textContent = 'Frais de participation 2026-2027 : pas payés. Sans ça, pas d\'accès.';
+        licEl.className = 'tr-licence';
+        licEl.hidden = false;
       } else if (fighter.licence_status) {
         var lic = {
           a_verifier: ['Frais de participation pas encore confirmés', ''],

@@ -2,9 +2,7 @@
  * Comptes TrophyRec (une seule fonction Vercel pour rester sous la limite).
  *
  * Actions publiques :
- *  - provision : appelee apres l'inscription combat. Si l'e-mail correspond a une inscription
- *                avec licence (numero 6-7 chiffres) ou cotisation 50 EUR, cree l'acces avec un
- *                mot de passe provisoire et envoie identifiant + mot de passe par Brevo.
+ *  - provision : apres paiement des frais 50 EUR. Un numero de licence ne cree plus d'acces.
  *  - forgot    : envoie par Brevo un lien pour choisir un nouveau mot de passe.
  *
  * Actions admin (cookie session boutique, meme email / mot de passe que BOXPLUS /admin) :
@@ -14,8 +12,7 @@
  * Inscription Trophy 20 (api/_lib/participant.js) : identify, cotisation_start, cotisation_confirm,
  *  certificat_upload, participant_status, register.
  *
- * Le numero de licence n'est verifie que sur le format ici : le controle reel se fait
- * dans le back office (licence validee ou refusee, compte ferme si fausse licence).
+ * L'acces combattant part seulement si les frais de participation 50 EUR sont payes.
  */
 const crypto = require('crypto');
 const { adminClient, checkAdminPassword, json, cors } = require('../../lib/supabase-admin');
@@ -84,6 +81,12 @@ async function findRegistration(supabase, email) {
   const list = (data || []).filter(function (r) { return cleanEmail(r.email) === email; });
   list.sort(function (a, b) { return String(b.dateInscription || '').localeCompare(String(a.dateInscription || '')); });
   return list.find(licenceOf) || list[0] || null;
+}
+
+/* L'acces se debloque avec les frais, pas avec un numero de licence. */
+function feesPaid(reg, fighter) {
+  if (fighter && fighter.frais_saison === true) return true;
+  return !!(reg && String(reg.licenceGate) === 'paid_50');
 }
 
 async function findUserByEmail(supabase, email) {
@@ -308,8 +311,21 @@ async function actProvision(supabase, body) {
   const email = cleanEmail(body.email);
   if (!email.includes('@')) return [400, { error: 'E-mail invalide' }];
   const reg = await findRegistration(supabase, email);
-  if (!reg || !licenceOf(reg)) return [403, { error: 'Aucune inscription avec licence ou cotisation pour cet e-mail.' }];
+  const mailQ = await supabase.from('trophyrec_fighters').select('*').ilike('email', email);
+  if (mailQ.error) throw mailQ.error;
+  const already = (mailQ.data || []).find(function (row) {
+    return !row.deleted_at && cleanEmail(row.email) === email;
+  });
+  if (!feesPaid(reg, already)) return [403, { error: 'Les frais de participation de 50 € ne sont pas payés.' }];
   const fighter = await ensureFighter(supabase, email, reg);
+  if (!fighter.frais_saison) {
+    await supabase.from('trophyrec_fighters').update({
+      frais_saison: true,
+      licence_gate: fighter.licence_gate || 'paid_50',
+      updated_at: new Date().toISOString()
+    }).eq('id', fighter.id);
+    fighter.frais_saison = true;
+  }
   if (fighter.account_status === 'ferme') return [403, { error: 'Compte fermé par l\'organisation.' }];
   if (fighter.user_id) return [200, { ok: true, status: 'exists' }];
   const existingUser = await findUserByEmail(supabase, email);
@@ -379,6 +395,7 @@ async function actWelcome(supabase, body) {
   const f = await fighterById(supabase, body.id);
   if (!f) return [404, { error: 'Fiche introuvable' }];
   if (!f.email) return [200, { ok: true, status: 'skipped', reason: 'pas d\'e-mail' }];
+  if (!f.frais_saison) return [403, { error: 'Les frais 50 € ne sont pas payés.' }];
   if (f.account_status === 'ferme') return [200, { ok: true, status: 'skipped', reason: 'compte fermé' }];
   if (!isConfigured()) return [500, { error: 'BREVO_API_KEY manquante sur Vercel : aucun mail ne peut partir' }];
   const email = cleanEmail(f.email);
@@ -450,7 +467,7 @@ async function actList(supabase) {
     const u = x.user_id ? users[x.user_id] : null;
     return Object.assign({}, x, {
       bouts: bouts[x.id] || 0,
-      has_access: Boolean(u),
+      has_access: Boolean(u) && !(u.banned_until && new Date(u.banned_until).getTime() > Date.now()),
       last_sign_in_at: u ? u.last_sign_in_at : null,
       welcome_sent_at: u && u.user_metadata ? u.user_metadata.trophyrec_welcome_at || null : null,
       banned_until: u ? u.banned_until : null
@@ -467,10 +484,12 @@ async function actCreate(supabase, body) {
   if (!prenom || !nom) return [400, { error: 'Prénom et nom obligatoires' }];
   if (await findUserByEmail(supabase, email)) return [409, { error: 'Un accès existe déjà avec cet e-mail' }];
   const reg = await findRegistration(supabase, email);
-  const num = String(body.numero_licence || '').replace(/\D/g, '');
-  const extra = { prenom: prenom, nom: nom, account_status: 'actif', licence_status: body.licence_status || 'verifiee' };
-  if (num) { extra.licence_gate = 'existing'; extra.numero_licence = num; }
+  const paid = body.frais_saison === true || body.frais_saison === 'true' || body.frais_saison === 1 || body.frais_saison === '1';
+  if (body.send !== false && !paid) return [400, { error: 'Les accès partent seulement si les frais 50 € sont payés.' }];
+  const extra = { prenom: prenom, nom: nom, account_status: 'actif', licence_status: 'a_verifier', frais_saison: paid };
+  if (paid) extra.licence_gate = 'paid_50';
   const fighter = await ensureFighter(supabase, email, reg, extra);
+  if (!paid) return [200, { ok: true, mail: false, access: false }];
   const password = String(body.password || '') || tempPassword();
   if (password.length < 6) return [400, { error: 'Mot de passe : 6 caractères minimum' }];
   await createAccess(supabase, email, password, fighter);
@@ -511,19 +530,59 @@ async function actActivate(supabase, body) {
   return [200, { ok: true }];
 }
 
-async function actVerify(supabase, body) {
+async function actVerify() {
+  return [400, { error: 'La licence ne donne plus d\'accès. Il faut les frais de 50 €.' }];
+}
+
+async function actLockUnpaid(supabase, body) {
   const f = await fighterById(supabase, body.id);
   if (!f) return [404, { error: 'Fiche introuvable' }];
-  const up = await supabase.from('trophyrec_fighters').update({ licence_status: 'verifiee', updated_at: new Date().toISOString() }).eq('id', f.id);
+  if (f.user_id) await setBan(supabase, f.user_id, true);
+  const up = await supabase.from('trophyrec_fighters').update({
+    frais_saison: false,
+    licence_status: 'a_verifier',
+    updated_at: new Date().toISOString()
+  }).eq('id', f.id);
   if (up.error) throw up.error;
-  return [200, { ok: true }];
+  return [200, { ok: true, locked: Boolean(f.user_id) }];
+}
+
+async function actRemindFees(supabase, body) {
+  const f = await fighterById(supabase, body.id);
+  if (!f) return [404, { error: 'Fiche introuvable' }];
+  if (f.frais_saison) return [400, { error: 'Les frais sont déjà payés.' }];
+  const email = cleanEmail(f.email);
+  if (!email.includes('@')) return [400, { error: 'Pas d\'e-mail sur cette fiche' }];
+  if (!isConfigured()) return [500, { error: 'BREVO_API_KEY manquante' }];
+  const prenom = f.prenom ? esc(f.prenom) : '';
+  const hello = prenom ? 'Salut ' + prenom + ',' : 'Salut,';
+  const pay = site() + '/#licence';
+  const replyTo = f.gym_id === 'portet'
+    ? (process.env.BREVO_REPLY_TO_PORTET || 'vgsportmanagement@gmail.com')
+    : undefined;
+  await sendEmailViaBrevo({
+    to: email,
+    replyTo: replyTo,
+    subject: 'Trophy 20 : tes 50 € ne sont pas payés',
+    html: mailShell('Il manque les 50 €',
+      '<p style="line-height:1.6;color:#e7dfd9">' + hello + '</p>' +
+      '<p style="line-height:1.6;color:#e7dfd9">Les frais de participation de 50 €, saison 2026-2027, ne sont pas enregistrés sur ta fiche.</p>' +
+      '<p style="line-height:1.6;color:#e7dfd9">Sans ce paiement, tu ne pourras pas combattre au Trophy 20.</p>' +
+      button(pay, 'Payer les 50 €') +
+      '<p style="line-height:1.6;color:#e7dfd9">Sur la page : ton prénom, ton nom, ta date de naissance, puis « Vérifier ma fiche ».</p>' +
+      '<p style="line-height:1.6;color:#9a8f88;font-size:13px">Tu as déjà payé ? Réponds à ce mail, on vérifie.</p>'),
+    text: 'Salut' + (f.prenom ? ' ' + f.prenom : '') + ',\n\nLes frais de 50 € ne sont pas enregistrés. Sans ce paiement, tu ne pourras pas combattre au Trophy 20.\n\nPaiement : ' + pay + '\n\nTu as déjà payé ? Réponds à ce mail.'
+  });
+  return [200, { ok: true, sent: true }];
 }
 
 async function actResend(supabase, body) {
   const f = await fighterById(supabase, body.id);
   if (!f) return [404, { error: 'Fiche introuvable' }];
   if (!f.email) return [400, { error: 'Pas d\'e-mail sur cette fiche' }];
+  if (!f.frais_saison) return [403, { error: 'Les frais 50 € ne sont pas payés. Pas d\'accès tant que ce n\'est pas réglé.' }];
   if (f.account_status === 'ferme') return [400, { error: 'Compte fermé : réactive-le d\'abord' }];
+  if (f.user_id) await setBan(supabase, f.user_id, false);
   const password = tempPassword();
   if (f.user_id) {
     const r = await supabase.auth.admin.updateUserById(f.user_id, { password: password });
@@ -653,6 +712,7 @@ async function actSetFrais(supabase, body) {
     updated_at: new Date().toISOString(),
   }).eq('id', f.id);
   if (up.error) throw up.error;
+  if (f.user_id) await setBan(supabase, f.user_id, !on);
   return [200, { ok: true, frais_saison: on }];
 }
 
@@ -675,6 +735,8 @@ const ADMIN = {
   delete: actDelete,
   update_profile: actUpdateProfile,
   set_frais: actSetFrais,
+  lock_unpaid: actLockUnpaid,
+  remind_fees: actRemindFees,
   merge_nameless: actMergeNameless,
   welcome: actWelcome,
   certificat_url: participant.adminActions.certificat_url

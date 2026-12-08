@@ -92,21 +92,6 @@
       '<button type="button" class="btn btn-primary btn-sm" data-acc="set_frais" data-frais="1" data-id="' + esc(a.id) + '">Marquer payés</button>';
   }
 
-  function licenceCell(a) {
-    if (a.licence_gate === 'paid_50') return '<span class="badge badge-info">Frais 50 €</span>';
-    if (a.numero_licence) {
-      return '<span style="font-family:monospace;font-size:14px;">' + esc(a.numero_licence) + '</span>' +
-        ' <button type="button" class="btn btn-ghost btn-sm" data-copy="' + esc(a.numero_licence) + '" title="Copier le numéro" style="padding:4px 8px;min-height:0;">Copier</button>';
-    }
-    return '<span style="color:var(--text-dim)">Non renseignée</span>';
-  }
-
-  function verifCell(a) {
-    if (a.licence_status === 'verifiee') return '<span class="badge badge-success">Vérifiée</span>';
-    if (a.licence_status === 'refusee') return '<span class="badge badge-danger">Refusée</span>';
-    return '<span class="badge badge-warning">À vérifier</span>';
-  }
-
   function accountCell(a) {
     var out;
     if (a.account_status === 'ferme') out = '<span class="badge badge-danger">Fermé</span>';
@@ -126,18 +111,17 @@
     function btn(act, label, cls) {
       b.push('<button type="button" class="btn ' + cls + ' btn-sm" data-acc="' + act + '" data-id="' + esc(a.id) + '">' + label + '</button>');
     }
-    if (a.licence_status !== 'verifiee' && a.account_status !== 'ferme') btn('verify_licence', 'Valider la licence', 'btn-primary');
-    if (a.licence_status !== 'refusee' && a.account_status !== 'ferme') btn('refuse_licence', 'Refuser', 'btn-danger-outline');
     if (a.account_status === 'ferme') btn('activate', 'Réactiver', 'btn-outline');
     else btn('close', 'Fermer', 'btn-outline');
-    if (a.email && a.account_status !== 'ferme') btn('resend', a.has_access ? 'Renvoyer les accès' : 'Créer l\'accès', 'btn-ghost');
+    if (a.email && a.account_status !== 'ferme' && a.frais_saison) btn('resend', a.has_access ? 'Renvoyer les accès' : 'Créer l\'accès', 'btn-ghost');
+    if (a.email && a.account_status !== 'ferme' && !a.frais_saison) btn('remind_fees', 'Rappeler les 50 €', 'btn-outline');
     btn('profile', 'Modifier la fiche', 'btn-outline');
     btn('delete', 'Supprimer', 'btn-danger');
     return '<div style="display:flex;flex-wrap:wrap;gap:6px;">' + b.join('') + '</div>';
   }
 
   function matchFilter(a) {
-    if (accFilter === 'a_verifier' && !(a.licence_status === 'a_verifier' && a.account_status !== 'ferme')) return false;
+    if (accFilter === 'pas_payes' && (a.frais_saison || a.account_status === 'ferme')) return false;
     if (accFilter === 'actif' && !(a.account_status !== 'ferme' && a.has_access)) return false;
     if (accFilter === 'ferme' && a.account_status !== 'ferme') return false;
     if (accFilter === 'sans_acces' && (a.has_access || a.account_status === 'ferme')) return false;
@@ -152,7 +136,7 @@
     var tb = document.getElementById('trAccBody');
     if (!tb) return;
     if (!window.__trAccountsLoaded) {
-      tb.innerHTML = '<tr><td colspan="6" style="color:var(--text-dim)">Comptes indisponibles : verifiez SUPABASE_SERVICE_ROLE_KEY, SUPER_ADMIN_EMAIL / SUPER_ADMIN_PASSWORD et SESSION_SECRET sur Vercel, et passez le SQL de schema-trophyrec.sql.</td></tr>';
+      tb.innerHTML = '<tr><td colspan="4" style="color:var(--text-dim)">Comptes indisponibles : verifiez SUPABASE_SERVICE_ROLE_KEY, SUPER_ADMIN_EMAIL / SUPER_ADMIN_PASSWORD et SESSION_SECRET sur Vercel, et passez le SQL de schema-trophyrec.sql.</td></tr>';
       return;
     }
     var all = window.__trFighters || [];
@@ -161,7 +145,8 @@
       var n = function (fn) { return all.filter(fn).length; };
       var cards = [
         ['Comptes', all.length, ''],
-        ['Licence à vérifier', n(function (a) { return a.licence_status === 'a_verifier' && a.account_status !== 'ferme'; }), 'gold'],
+        ['Frais payés', n(function (a) { return a.frais_saison && a.account_status !== 'ferme'; }), 'green'],
+        ['Pas payés', n(function (a) { return !a.frais_saison && a.account_status !== 'ferme'; }), 'gold'],
         ['Actifs', n(function (a) { return a.has_access && a.account_status !== 'ferme'; }), 'green'],
         ['Fermés', n(function (a) { return a.account_status === 'ferme'; }), 'red']
       ];
@@ -171,7 +156,7 @@
     }
     var list = all.filter(matchFilter);
     if (!list.length) {
-      tb.innerHTML = '<tr><td colspan="6" style="color:var(--text-dim)">Aucun compte dans ce filtre.</td></tr>';
+      tb.innerHTML = '<tr><td colspan="4" style="color:var(--text-dim)">Aucun compte dans ce filtre.</td></tr>';
       return;
     }
     tb.innerHTML = list.map(function (a) {
@@ -179,7 +164,7 @@
       return '<tr><td><strong>' + esc(name) + '</strong>' + (a.alias ? ' <span style="color:var(--text-dim)">« ' + esc(a.alias) + ' »</span>' : '') +
         '<div style="font-size:12px;color:var(--text-dim);">' + esc(a.email || 'pas d\'e-mail') + '</div>' +
         (a.slug ? '<a href="/boxeur/' + encodeURIComponent(a.slug) + '" target="_blank" rel="noopener" style="font-size:12px;">Voir la fiche</a>' : '') + '</td>' +
-        '<td>' + fraisCell(a) + '</td><td>' + licenceCell(a) + '</td><td>' + verifCell(a) + '</td><td>' + accountCell(a) + '</td><td>' + actionsCell(a) + '</td></tr>';
+        '<td>' + fraisCell(a) + '</td><td>' + accountCell(a) + '</td><td>' + actionsCell(a) + '</td></tr>';
     }).join('');
   }
 
@@ -187,7 +172,8 @@
     refuse_licence: function (a) { return 'Refuser la licence de ' + a.name + ' ? Le compte sera fermé et la fiche retirée du classement.'; },
     close: function (a) { return 'Fermer le compte de ' + a.name + ' ? Il ne pourra plus se connecter et sa fiche disparaît du classement.'; },
     delete: function (a) { return 'Supprimer définitivement le compte de ' + a.name + ' ? Si des combats officiels existent, le palmarès est gardé sans les données perso.'; },
-    resend: function (a) { return 'Envoyer un nouveau mot de passe provisoire à ' + a.email + ' ? L\'ancien ne marchera plus.'; }
+    resend: function (a) { return 'Envoyer un nouveau mot de passe provisoire à ' + a.email + ' ? L\'ancien ne marchera plus.'; },
+    remind_fees: function (a) { return 'Envoyer un mail à ' + a.name + ' : sans les 50 €, pas de combat au Trophy 20 ?'; }
   };
 
   async function onAccountAction(btn) {
@@ -208,9 +194,8 @@
     try {
       var r = await api('/api/trophyrec/accounts', body);
       var done = {
-        set_frais: body.frais_saison ? 'Frais 50 € cochés pour ' + info.name + '.' : 'Frais 50 € retirés pour ' + info.name + '.',
-        verify_licence: 'Licence validée pour ' + info.name + '.',
-        refuse_licence: 'Licence refusée, compte de ' + info.name + ' fermé.',
+        set_frais: body.frais_saison ? 'Frais 50 € cochés pour ' + info.name + '.' : 'Frais 50 € retirés pour ' + info.name + '. L\'accès suit le paiement.',
+        remind_fees: 'Rappel envoyé à ' + info.name + '.',
         close: 'Compte de ' + info.name + ' fermé.',
         activate: 'Compte de ' + info.name + ' réactivé.',
         resend: r.mail ? 'Nouveaux accès envoyés à ' + info.email + '.' : 'Mail non envoyé (Brevo). Mot de passe provisoire à transmettre : ' + r.password,
@@ -278,13 +263,13 @@
           prenom: document.getElementById('trAccPrenom').value.trim(),
           nom: document.getElementById('trAccNom').value.trim(),
           email: document.getElementById('trAccEmail').value.trim(),
-          numero_licence: document.getElementById('trAccLicence').value.trim(),
-          licence_status: document.getElementById('trAccLicStatus').value,
+          frais_saison: document.getElementById('trAccPaid').checked,
           send: send
         });
         var email = document.getElementById('trAccEmail').value.trim();
         create.reset();
-        if (r.mail) setAccStatus('Compte créé, accès envoyés à ' + email + '.');
+        if (r.access === false) setAccStatus('Fiche créée pour ' + email + ', sans accès : les frais 50 € ne sont pas cochés.');
+        else if (r.mail) setAccStatus('Compte créé, accès envoyés à ' + email + '.');
         else {
           setAccStatus('Compte créé. Mail non envoyé : transmettez le mot de passe provisoire.');
           if (r.password) alert('Compte créé pour ' + email + '.\nMot de passe provisoire :\n\n' + r.password);
@@ -420,7 +405,7 @@
     var set = function (elId, v) { document.getElementById(elId).value = v == null ? '' : v; };
     set('trEdId', f.id); set('trEdPrenom', f.prenom); set('trEdNom', f.nom); set('trEdAlias', f.alias);
     set('trEdSexe', f.sexe || ''); set('trEdGym', f.gym_id || 'autre'); set('trEdGymOther', f.gym_other);
-    set('trEdStance', f.stance || ''); set('trEdHeight', f.height_cm); set('trEdLicence', f.numero_licence); set('trEdPhoto', f.photo_url);
+    set('trEdStance', f.stance || ''); set('trEdHeight', f.height_cm); set('trEdPhoto', f.photo_url);
     set('trEdNaissance', f.date_naissance || ''); set('trEdFrais', f.frais_saison ? '1' : '0');
     set('trEdDiscipline', f.discipline || ''); set('trEdPoids', f.categorie_poids || '');
     var coach = document.getElementById('trEdCoach');
@@ -459,7 +444,7 @@
         await api('/api/trophyrec/accounts', {
           action: 'update_profile', id: v('trEdId'), prenom: v('trEdPrenom'), nom: v('trEdNom'), alias: v('trEdAlias'),
           sexe: v('trEdSexe'), gym_id: v('trEdGym'), gym_other: v('trEdGymOther'), coach_id: v('trEdCoach'),
-          stance: v('trEdStance'), height_cm: v('trEdHeight'), numero_licence: v('trEdLicence'), photo_url: v('trEdPhoto'),
+          stance: v('trEdStance'), height_cm: v('trEdHeight'), photo_url: v('trEdPhoto'),
           date_naissance: v('trEdNaissance'), frais_saison: v('trEdFrais') === '1',
           discipline: v('trEdDiscipline'), categorie_poids: v('trEdPoids')
         });
