@@ -26,11 +26,11 @@
     }
 
     function matchDiscipline(m) {
-        // La fiche du combattant fait foi : la colonne « discipline » des combats
-        // valait « Boxe Anglaise » par défaut avant correction
-        return (m && ((m.fighter1 && m.fighter1.discipline) ||
-            (m.fighter2 && m.fighter2.discipline) ||
-            m.discipline)) || '';
+        // La fiche du combattant fait foi. Boxe anglaise et pied-poing peuvent partager un combat.
+        var d1 = (m && m.fighter1 && m.fighter1.discipline) || '';
+        var d2 = (m && m.fighter2 && m.fighter2.discipline) || '';
+        if (d1 && d2 && d1 !== d2) return 'Boxe et pied-poing';
+        return d1 || d2 || (m && m.discipline) || '';
     }
 
     function matchCategoryLabel(m) {

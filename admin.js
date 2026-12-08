@@ -907,7 +907,8 @@
     function disciplines() {
         return [
             { key: 'Boxe Anglaise', icon: '🥊', cls: 'ba' },
-            { key: 'Pied-Poing', icon: '🦵', cls: 'pp' }
+            { key: 'Pied-Poing', icon: '🦵', cls: 'pp' },
+            { key: 'Boxe et pied-poing', icon: 'BA+PP', cls: 'other' }
         ];
     }
 
@@ -1569,7 +1570,7 @@
         let candidates = registrations.filter(r => {
             if (r.id === sourceFighter.id) return false;
             if (r.sexe !== sourceMatch.sexe) return false; // MUST be same sex
-            if (sourceMatch.discipline && r.discipline !== sourceMatch.discipline) return false; // MUST be same discipline
+            if (!canPairDisciplines(sourceMatch.discipline, r.discipline)) return false;
             if (matchedIds.has(r.id)) return false; // MUST not be already matched in a pair
             
             if (manualMatchSearchVal) {
@@ -1582,13 +1583,15 @@
         });
 
         candidates.sort((a, b) => {
+            const aSameDisc = a.discipline === sourceMatch.discipline ? 1 : 0;
+            const bSameDisc = b.discipline === sourceMatch.discipline ? 1 : 0;
             const aSamePoids = a.categoriePoids === sourceMatch.categoriePoids ? 1 : 0;
             const bSamePoids = b.categoriePoids === sourceMatch.categoriePoids ? 1 : 0;
             const aSameNiveau = a.niveau === sourceMatch.niveau ? 1 : 0;
             const bSameNiveau = b.niveau === sourceMatch.niveau ? 1 : 0;
 
-            const scoreA = aSamePoids * 2 + aSameNiveau;
-            const scoreB = bSamePoids * 2 + bSameNiveau;
+            const scoreA = aSameDisc * 4 + aSamePoids * 2 + aSameNiveau;
+            const scoreB = bSameDisc * 4 + bSamePoids * 2 + bSameNiveau;
 
             return scoreB - scoreA;
         });
@@ -1609,7 +1612,7 @@
             item.innerHTML = 
                 '<div>' +
                     '<span class="swap-item-name">' + escapeHtml(c.prenom) + ' ' + escapeHtml(c.nom) + '</span>' +
-                    '<span class="swap-item-detail"> — ' + escapeHtml(c.categoriePoids) + ' / ' + escapeHtml(c.niveau) + '</span>' +
+                    '<span class="swap-item-detail"> — ' + escapeHtml(c.discipline || '—') + ' / ' + escapeHtml(c.categoriePoids) + ' / ' + escapeHtml(c.niveau) + '</span>' +
                 '</div>' +
                 '<div style="display:flex; align-items:center; gap:8px;">' +
                     '<span class="badge ' + badgeClass + '" style="font-size:10px;">' + matchStatusText + '</span>' +
@@ -1899,6 +1902,52 @@
         generateMatchesBtn.innerHTML = oldText;
     });
 
+
+    function canPairDisciplines(a, b) {
+        if (!a || !b || a === b) return true;
+        return (a === 'Boxe Anglaise' || a === 'Pied-Poing') && (b === 'Boxe Anglaise' || b === 'Pied-Poing');
+    }
+
+    /* Apres l'appariement par discipline : un pied-poing encore seul
+       peut rencontrer un boxeur anglais du meme sexe et du meme poids. */
+    function pairWaitingAcrossDisciplines() {
+        var waitingIdx = [];
+        matches.forEach(function (m, i) {
+            if (m.type === 'waiting' && m.fighter1) waitingIdx.push(i);
+        });
+        var used = {};
+        var consume = [];
+        waitingIdx.forEach(function (i) {
+            if (used[i]) return;
+            var m = matches[i];
+            var d = m.discipline || (m.fighter1 && m.fighter1.discipline) || '';
+            if (d !== 'Boxe Anglaise' && d !== 'Pied-Poing') return;
+            var best = -1;
+            var bestScore = -1;
+            waitingIdx.forEach(function (j) {
+                if (j === i || used[j]) return;
+                var o = matches[j];
+                var od = o.discipline || (o.fighter1 && o.fighter1.discipline) || '';
+                if (od === d) return;
+                if (od !== 'Boxe Anglaise' && od !== 'Pied-Poing') return;
+                if (o.sexe !== m.sexe) return;
+                if ((o.categoriePoids || '') !== (m.categoriePoids || '')) return;
+                var score = (o.niveau || '') === (m.niveau || '') ? 2 : 1;
+                if (score > bestScore) { bestScore = score; best = j; }
+            });
+            if (best < 0) return;
+            used[i] = true;
+            used[best] = true;
+            m.type = 'pair';
+            m.fighter2 = matches[best].fighter1;
+            m.discipline = 'Boxe et pied-poing';
+            consume.push(best);
+        });
+        consume.sort(function (a, b) { return b - a; }).forEach(function (idx) {
+            matches.splice(idx, 1);
+        });
+    }
+
     function generateMatches() {
         matches = [];
 
@@ -1954,6 +2003,8 @@
                 });
             });
         });
+
+        pairWaitingAcrossDisciplines();
 
         if (typeof GalaPoster !== 'undefined') {
             GalaPoster.renumberPairMatches(matches);
@@ -2041,7 +2092,7 @@
             return (da === -1 ? 99 : da) - (db === -1 ? 99 : db);
         }).forEach(function (key) {
             var g = grouped[key];
-            if (matchDisciplineFilter && g.discipline !== matchDisciplineFilter) return;
+            if (matchDisciplineFilter && g.discipline !== matchDisciplineFilter && g.discipline !== 'Boxe et pied-poing') return;
             var section = document.createElement('div');
             section.className = 'match-group';
 
@@ -2193,16 +2244,20 @@
         var sourceSexe = sourceMatch.sexe;
         var sourceDisc = sourceMatch.discipline || '';
 
-        // Collect all fighters from all matches of the SAME sex and discipline except the source fighter
+        var sourceFighter = (sourceMatch.fighter1 && sourceMatch.fighter1.id === swapSourceFighterId)
+            ? sourceMatch.fighter1
+            : sourceMatch.fighter2;
+        var sourceFighterDisc = (sourceFighter && sourceFighter.discipline) || sourceDisc;
+
+        // Meme sexe. Boxe anglaise et pied-poing peuvent s'echanger.
         var candidates = [];
         matches.forEach(function (m, idx) {
-            if (m.sexe !== sourceSexe) return; // Strict gender segregation
-            if ((m.discipline || '') !== sourceDisc) return; // Same discipline only
+            if (m.sexe !== sourceSexe) return;
 
-            if (m.fighter1 && m.fighter1.id !== swapSourceFighterId) {
+            if (m.fighter1 && m.fighter1.id !== swapSourceFighterId && canPairDisciplines(sourceFighterDisc, m.fighter1.discipline || m.discipline)) {
                 candidates.push({ matchIdx: idx, side: 1, fighter: m.fighter1, sexe: m.sexe, poids: m.categoriePoids, niveau: m.niveau });
             }
-            if (m.fighter2 && m.fighter2.id !== swapSourceFighterId) {
+            if (m.fighter2 && m.fighter2.id !== swapSourceFighterId && canPairDisciplines(sourceFighterDisc, m.fighter2.discipline || m.discipline)) {
                 candidates.push({ matchIdx: idx, side: 2, fighter: m.fighter2, sexe: m.sexe, poids: m.categoriePoids, niveau: m.niveau });
             }
         });
@@ -2226,7 +2281,7 @@
             item.innerHTML =
                 '<div>' +
                     '<span class="swap-item-name">' + escapeHtml(c.fighter.prenom) + ' ' + escapeHtml(c.fighter.nom) + '</span>' +
-                    '<span class="swap-item-detail"> — ' + escapeHtml(c.poids || '—') + ' / ' + escapeHtml(c.niveau || '—') + '</span>' +
+                    '<span class="swap-item-detail"> — ' + escapeHtml(c.fighter.discipline || '—') + ' / ' + escapeHtml(c.poids || '—') + ' / ' + escapeHtml(c.niveau || '—') + '</span>' +
                 '</div>' +
                 '<span class="badge badge-info" style="font-size:11px;">' + escapeHtml(c.fighter.club || '—') + '</span>';
             item.addEventListener('click', function () {
@@ -2246,8 +2301,10 @@
             alert("Erreur : Les combattants doivent être du même sexe.");
             return;
         }
-        if ((targetMatch.discipline || '') !== (sourceMatch.discipline || '')) {
-            alert("Erreur : Les combattants doivent être de la même discipline.");
+        var sourceDiscNow = (sourceMatch[sourceSide === 1 ? 'fighter1' : 'fighter2'] || {}).discipline || sourceMatch.discipline;
+        var targetDiscNow = (targetMatch[targetSide === 1 ? 'fighter1' : 'fighter2'] || {}).discipline || targetMatch.discipline;
+        if (!canPairDisciplines(sourceDiscNow, targetDiscNow)) {
+            alert("Erreur : ces deux disciplines ne peuvent pas s'apparier.");
             return;
         }
 
@@ -2300,16 +2357,28 @@
      * Corrige les combats enregistrés avant que la discipline ne soit sauvegardée
      * (la base mettait « Boxe Anglaise » par défaut).
      */
+    function fighterDiscipline(m, slot) {
+        var f = m[slot];
+        if (!f) return '';
+        var reg = f.id ? registrations.find(function (r) { return r.id === f.id; }) : null;
+        return (reg && reg.discipline) || f.discipline || '';
+    }
+
     function syncMatchDisciplines() {
         matches.forEach(function (m) {
-            var disc = '';
-            ['fighter1', 'fighter2'].some(function (slot) {
-                var f = m[slot];
-                if (!f) return false;
-                var reg = f.id ? registrations.find(function (r) { return r.id === f.id; }) : null;
-                disc = (reg && reg.discipline) || f.discipline || '';
-                return !!disc;
-            });
+            var d1 = fighterDiscipline(m, 'fighter1');
+            var d2 = fighterDiscipline(m, 'fighter2');
+            if (d1) {
+                if (!m.fighter1.discipline) m.fighter1.discipline = d1;
+            }
+            if (d2 && m.fighter2) {
+                if (!m.fighter2.discipline) m.fighter2.discipline = d2;
+            }
+            if (d1 && d2 && d1 !== d2 && canPairDisciplines(d1, d2)) {
+                m.discipline = 'Boxe et pied-poing';
+                return;
+            }
+            var disc = d1 || d2;
             if (disc) m.discipline = disc;
         });
     }
