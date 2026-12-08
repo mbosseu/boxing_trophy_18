@@ -1180,13 +1180,16 @@ body {
 
 .modal-overlay.is-open {
     display: flex;
+    overflow-y: auto;
+    align-items: flex-start;
     animation: fadeIn 0.2s ease;
 }
 
 .modal-card {
     width: 100%;
     max-width: 520px;
-    max-height: 80vh;
+    max-height: none;
+    margin: auto;
     background: #14141e;
     border: 1px solid var(--border);
     border-radius: var(--radius);
@@ -2372,48 +2375,62 @@ button, .btn, .tab-btn, .swap-item, .modal-close {
 }
 
 .modal-fighter-detail {
-    max-width: 520px;
+    max-width: 560px;
     width: calc(100% - 24px);
-    max-height: 92vh;
+    max-height: none;
     display: flex;
     flex-direction: column;
 }
 .modal-fighter-detail .modal-body {
-    overflow-y: auto;
-    flex: 1;
-    min-height: 0;
+    overflow: visible;
 }
 .fighter-detail-layout {
     display: grid;
-    grid-template-columns: 140px 1fr;
-    gap: 20px;
+    grid-template-columns: 180px minmax(0, 1fr);
+    gap: 16px;
+    align-items: start;
 }
+.fighter-detail-photo-block { min-width: 0; }
 @media (max-width: 560px) {
     .modal-fighter-detail {
         max-width: none;
         width: 100%;
-        max-height: 100vh;
-        border-radius: 0;
-        margin: 0;
+        max-height: none;
+        margin: 12px auto;
     }
     .fighter-detail-layout { grid-template-columns: 1fr; }
+    .fighter-detail-photo-preview { max-width: 200px; }
 }
 .fighter-detail-photo-preview {
     width: 100%;
-    aspect-ratio: 1;
+    aspect-ratio: 3 / 4;
     border-radius: 8px;
-    background: linear-gradient(145deg, #2a2a30, #151518);
+    background-color: #151518;
+    background-image: linear-gradient(145deg, #2a2a30, #151518);
     border: 2px solid var(--border);
     margin-bottom: 12px;
-    background-size: cover;
-    background-position: center top;
+    background-repeat: no-repeat;
+    background-size: contain;
+    background-position: center;
 }
-.fighter-detail-photo-preview.has-photo { border-color: var(--gold); }
+.fighter-detail-photo-preview.has-photo {
+    border-color: var(--gold);
+    background-size: contain;
+    background-position: center;
+}
 .fighter-detail-photo-actions {
     display: flex;
     flex-direction: column;
     gap: 8px;
     width: 100%;
+}
+.fighter-detail-photo-actions .btn {
+    white-space: normal;
+    text-align: center;
+    justify-content: center;
+    line-height: 1.25;
+    min-height: 44px;
+    height: auto;
 }
 .fighter-photo-help {
     font-size: 11px;
@@ -2491,12 +2508,12 @@ button, .btn, .tab-btn, .swap-item, .modal-close {
     min-height: 40px;
 }
 .fighter-modal-actions {
-    position: sticky;
-    bottom: 0;
-    background: #14141e;
+    position: static;
+    background: transparent;
     padding-top: 12px;
     margin-top: 16px;
     border-top: 1px solid var(--border);
+    flex-wrap: wrap;
 }
 
 @media print {

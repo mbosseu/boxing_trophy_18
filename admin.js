@@ -926,7 +926,8 @@
             return list.filter(function (r) { return r[field] === value; }).length;
         }
 
-        grid.innerHTML = disciplines().map(function (d) {
+        var cards = disciplines().filter(function (d) { return d.key !== 'Boxe et pied-poing'; });
+        grid.innerHTML = cards.map(function (d) {
             var regs = registrations.filter(function (r) { return r.discipline === d.key; });
             var discMatches = matches.filter(function (m) { return (m.discipline || 'Boxe Anglaise') === d.key; });
             var n = regs.length;
@@ -961,8 +962,15 @@
             );
         }).join('');
 
-        // Inscriptions sans discipline reconnue (anciennes données)
-        var known = disciplines().map(function (d) { return d.key; });
+        var mixed = matches.filter(function (m) {
+            return m.type === 'pair' && m.discipline === 'Boxe et pied-poing';
+        }).length;
+        if (mixed > 0) {
+            grid.insertAdjacentHTML('beforeend',
+                '<p class="discipline-other">' + mixed + ' combat' + (mixed > 1 ? 's' : '') +
+                ' boxe et pied-poing.</p>');
+        }
+        var known = cards.map(function (d) { return d.key; });
         var other = registrations.filter(function (r) { return known.indexOf(r.discipline) === -1; }).length;
         if (other > 0) {
             grid.insertAdjacentHTML('beforeend',
