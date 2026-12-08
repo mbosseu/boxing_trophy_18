@@ -1,6 +1,6 @@
 const { adminClient, checkAdminPassword, json, cors } = require('../../lib/supabase-admin');
 const TR = require('../../trophyrec.js');
-const { licenceOf } = require('./accounts.js');
+const { licenceOf, namelessTwins } = require('./accounts.js');
 
 function readBody(req) {
   return new Promise(function (resolve, reject) {
@@ -46,6 +46,31 @@ module.exports = async function handler(req, res) {
     for (const r of regs || []) {
       const email = String(r.email || '').trim().toLowerCase();
       if (email && byEmail[email]) {
+        skipped += 1;
+        continue;
+      }
+      const twins = await namelessTwins(supabase, r.prenom, r.nom);
+      const open = twins.filter(function (f) { return !f.email; });
+      if (!email && twins.length) {
+        skipped += 1;
+        continue;
+      }
+      if (email && open.length > 1) {
+        skipped += 1;
+        continue;
+      }
+      if (email && open.length === 1) {
+        const lic = licenceOf(r);
+        const up = await supabase.from('trophyrec_fighters').update({
+          email: email,
+          registration_id: r.id || open[0].registration_id,
+          licence_gate: lic ? lic.gate : open[0].licence_gate,
+          numero_licence: (lic && lic.numero) || open[0].numero_licence,
+          updated_at: new Date().toISOString(),
+        }).eq('id', open[0].id);
+        if (up.error) throw up.error;
+        open[0].email = email;
+        byEmail[email] = open[0];
         skipped += 1;
         continue;
       }

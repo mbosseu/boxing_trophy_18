@@ -109,9 +109,99 @@ async function uniqueSlug(supabase, base) {
   return root + '-' + Date.now().toString(36);
 }
 
+function foldName(value) {
+  return String(value || '')
+    .trim()
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-z0-9]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function samePersonName(a, b) {
+  return foldName(a.prenom) && foldName(a.prenom) === foldName(b.prenom) && foldName(a.nom) === foldName(b.nom);
+}
+
+/* Une fiche sans e-mail et une fiche avec compte : c'est la meme personne. */
+async function namelessTwins(supabase, prenom, nom) {
+  const q = await supabase.from('trophyrec_fighters').select('*').ilike('nom', String(nom || '').trim());
+  if (q.error) throw q.error;
+  return (q.data || []).filter(function (row) {
+    return !row.deleted_at && samePersonName({ prenom: prenom, nom: nom }, row);
+  });
+}
+
+async function moveBouts(supabase, fromId, toId) {
+  let moved = 0;
+  for (const col of ['fighter_a', 'fighter_b']) {
+    const q = await supabase.from('trophyrec_bouts').select('id,fighter_a,fighter_b').eq(col, fromId);
+    if (q.error) throw q.error;
+    for (const bout of q.data || []) {
+      const other = col === 'fighter_a' ? bout.fighter_b : bout.fighter_a;
+      if (String(other) === String(toId)) {
+        await archiveAndSoftDelete(supabase, {
+          table: 'trophyrec_bouts',
+          idColumn: 'id',
+          id: bout.id,
+          deletedBy: 'merge-duplicate',
+        });
+        continue;
+      }
+      const up = await supabase.from('trophyrec_bouts').update({ [col]: toId }).eq('id', bout.id);
+      if (up.error) throw up.error;
+      moved += 1;
+    }
+  }
+  return moved;
+}
+
+function fillFromTwin(keep, drop) {
+  const patch = { updated_at: new Date().toISOString() };
+  if (!keep.email && drop.email) patch.email = drop.email;
+  if (!keep.user_id && drop.user_id) patch.user_id = drop.user_id;
+  if (!keep.frais_saison && drop.frais_saison) patch.frais_saison = true;
+  if ((!keep.licence_status || keep.licence_status === 'a_verifier') && drop.licence_status === 'verifiee') {
+    patch.licence_status = 'verifiee';
+  }
+  if (!keep.numero_licence && drop.numero_licence) patch.numero_licence = drop.numero_licence;
+  if (!keep.licence_gate && drop.licence_gate) patch.licence_gate = drop.licence_gate;
+  ['photo_url', 'discipline', 'categorie_poids', 'date_naissance', 'birthdate', 'sexe', 'alias', 'registration_id', 'gym_other'].forEach(function (key) {
+    if (!keep[key] && drop[key]) patch[key] = drop[key];
+  });
+  if ((!keep.gym_id || keep.gym_id === 'autre') && drop.gym_id && drop.gym_id !== 'autre') patch.gym_id = drop.gym_id;
+  return patch;
+}
+
+async function mergeFighterInto(supabase, keep, drop) {
+  const moved = await moveBouts(supabase, drop.id, keep.id);
+  const patch = fillFromTwin(keep, drop);
+  const up = await supabase.from('trophyrec_fighters').update(patch).eq('id', keep.id);
+  if (up.error) throw up.error;
+  await archiveAndSoftDelete(supabase, {
+    table: 'trophyrec_fighters',
+    idColumn: 'id',
+    id: drop.id,
+    deletedBy: 'merge-duplicate',
+    extraPatch: {
+      email: null,
+      user_id: null,
+      account_status: 'ferme',
+      slug: String(drop.slug || drop.id) + '-doublon-' + Date.now(),
+      updated_at: new Date().toISOString(),
+    },
+  });
+  return moved;
+}
+
 /* Fiche combattant liee a l'e-mail (creee depuis l'inscription si besoin). */
 async function ensureFighter(supabase, email, reg, extra) {
-  const { data: existing } = await supabase.from('trophyrec_fighters').select('*').eq('email', email).maybeSingle();
+  const mailQ = await supabase.from('trophyrec_fighters').select('*').ilike('email', email);
+  if (mailQ.error) throw mailQ.error;
+  const existing = (mailQ.data || []).find(function (row) {
+    return !row.deleted_at && cleanEmail(row.email) === email;
+  });
   const lic = licenceOf(reg);
   const patch = Object.assign({ updated_at: new Date().toISOString() }, extra || {});
   if (lic) {
@@ -125,6 +215,16 @@ async function ensureFighter(supabase, email, reg, extra) {
   }
   const prenom = (reg && reg.prenom) || (extra && extra.prenom) || '';
   const nom = (reg && reg.nom) || (extra && extra.nom) || '';
+  if (prenom && nom) {
+    const twins = await namelessTwins(supabase, prenom, nom);
+    const open = twins.filter(function (row) { return !cleanEmail(row.email); });
+    if (open.length === 1) {
+      patch.email = email;
+      const up = await supabase.from('trophyrec_fighters').update(patch).eq('id', open[0].id).select('*').single();
+      if (up.error) throw up.error;
+      return up.data;
+    }
+  }
   const row = Object.assign({
     id: String((reg && reg.id) || 'f_' + Date.now() + '_' + crypto.randomBytes(3).toString('hex')),
     slug: await uniqueSlug(supabase, prenom + '-' + nom),
@@ -524,6 +624,25 @@ async function actDelete(supabase, body) {
   return [200, { ok: true, kept: true }];
 }
 
+async function actMergeNameless(supabase, body) {
+  const prenom = String(body.prenom || '').trim();
+  const nom = String(body.nom || '').trim();
+  if (!prenom || !nom) return [400, { error: 'Nom et prénom obligatoires' }];
+  const rows = await namelessTwins(supabase, prenom, nom);
+  const withAccount = rows.filter(function (row) { return row.user_id || cleanEmail(row.email); });
+  const without = rows.filter(function (row) { return !row.user_id && !cleanEmail(row.email); });
+  if (withAccount.length !== 1 || !without.length) {
+    return [200, { ok: true, merged: 0, with_account: withAccount.length, without_email: without.length }];
+  }
+  const keep = withAccount[0];
+  let moved = 0;
+  for (const drop of without) {
+    moved += await mergeFighterInto(supabase, keep, drop);
+    Object.assign(keep, fillFromTwin(keep, drop));
+  }
+  return [200, { ok: true, merged: without.length, bouts: moved, keep_id: keep.id }];
+}
+
 async function actSetFrais(supabase, body) {
   const f = await fighterById(supabase, body.id);
   if (!f) return [404, { error: 'Fiche introuvable' }];
@@ -556,6 +675,7 @@ const ADMIN = {
   delete: actDelete,
   update_profile: actUpdateProfile,
   set_frais: actSetFrais,
+  merge_nameless: actMergeNameless,
   welcome: actWelcome,
   certificat_url: participant.adminActions.certificat_url
 };
@@ -610,4 +730,5 @@ module.exports = async function handler(req, res) {
 };
 
 module.exports.licenceOf = licenceOf;
+module.exports.namelessTwins = namelessTwins;
 module.exports.tempPassword = tempPassword;
