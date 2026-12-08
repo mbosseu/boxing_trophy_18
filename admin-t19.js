@@ -143,6 +143,7 @@
     $('t19Round').value = (b && b.round) || '';
     $('t19DlgDelete').hidden = !b;
     $('t19DlgMsg').textContent = '';
+    closePick(false);
     updateMethodState();
     var dlg = $('t19Dlg');
     if (dlg.showModal) dlg.showModal(); else dlg.setAttribute('open', '');
@@ -159,7 +160,90 @@
     return String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
   }
 
-  /* « + Combattant non inscrit… » : prénom, nom, club, puis il devient choisissable dans les deux coins */
+  var pickSel = null;
+  var GYM_SHORT = { minimes: 'BC Minimes', 'etats-unis': 'BC Etats-Unis', 'st-cyprien': 'BC Saint-Cyprien', ramonville: 'BC Ramonville', portet: 'BC Portet', moteka: 'Moteka', autre: 'Autre club' };
+
+  function fold(s) {
+    return String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  }
+
+  function clubOf(f) {
+    if (!f) return '';
+    if (f.club) return f.club;
+    if (f.gym_id === 'autre' && f.gym_other) return f.gym_other;
+    return GYM_SHORT[f.gym_id] || '';
+  }
+
+  async function ensureFighters() {
+    if (fightersSynced) return;
+    await post('/api/trophyrec/sync-fighters', {});
+    var list = await post('/api/trophyrec/accounts', { action: 'list' });
+    data.fighters = list.accounts || [];
+    fightersSynced = true;
+  }
+
+  function closePick(restore) {
+    var box = $('t19Pick');
+    if (box) box.hidden = true;
+    if (restore && pickSel) pickSel.value = pickSel.getAttribute('data-prev') || '';
+    pickSel = null;
+  }
+
+  function renderPick() {
+    var q = fold($('t19PickQ').value.trim());
+    var box = $('t19PickList');
+    if (q.length < 2) {
+      box.innerHTML = '<p style="margin:0;padding:10px;font-size:14px;color:var(--text-dim);">Tape au moins deux lettres.</p>';
+      return;
+    }
+    var list = (data.fighters || []).filter(function (f) {
+      return fold([f.prenom, f.nom, f.alias, f.email, clubOf(f)].join(' ')).indexOf(q) >= 0;
+    }).sort(function (a, b) { return fullName(a).localeCompare(fullName(b), 'fr'); }).slice(0, 30);
+    if (!list.length) {
+      box.innerHTML = '<p style="margin:0;padding:10px;font-size:14px;color:var(--text-dim);">Aucune fiche. Tu peux saisir un nouveau nom en bas.</p>';
+      return;
+    }
+    box.innerHTML = list.map(function (f) {
+      var extra = [clubOf(f), f.discipline, f.account_status === 'ferme' ? 'compte fermé' : ''].filter(Boolean).join(' · ');
+      return '<button type="button" data-pick="' + esc(f.id) + '" style="display:flex;width:100%;justify-content:space-between;gap:8px;text-align:left;background:transparent;color:inherit;border:0;border-bottom:1px solid rgba(255,255,255,.08);padding:10px 12px;min-height:44px;cursor:pointer;">' +
+        '<span>' + esc(fullName(f)) + (f.alias ? ' « ' + esc(f.alias) + ' »' : '') + '</span>' +
+        '<span style="color:var(--text-dim);font-size:12px;">' + esc(extra) + '</span></button>';
+    }).join('');
+  }
+
+  async function openPick(sel) {
+    pickSel = sel;
+    $('t19DlgMsg').textContent = 'Chargement des fiches…';
+    try {
+      await ensureFighters();
+      $('t19DlgMsg').textContent = '';
+      $('t19PickQ').value = '';
+      renderPick();
+      $('t19Pick').hidden = false;
+      $('t19PickQ').focus();
+    } catch (err) {
+      $('t19DlgMsg').textContent = err.message || 'Chargement impossible.';
+      sel.value = sel.getAttribute('data-prev') || '';
+      pickSel = null;
+    }
+  }
+
+  function useFiche(id) {
+    var f = (data.fighters || []).find(function (x) { return String(x.id) === String(id); });
+    if (!f || !pickSel) return;
+    var row = { id: f.id, prenom: f.prenom, nom: f.nom, alias: f.alias, club: clubOf(f), email: f.email, ext: false };
+    if (!extras.find(function (r) { return String(r.id) === String(row.id); })) extras.push(row);
+    var sel = pickSel;
+    var keep = { t19F1: $('t19F1').value, t19F2: $('t19F2').value };
+    keep[sel.id] = String(f.id);
+    closePick(false);
+    fillCorners(current, keep);
+    sel.value = String(f.id);
+    sel.setAttribute('data-prev', String(f.id));
+    refreshCorners();
+  }
+
+  /* Dernier recours : prénom, nom, club, puis une fiche est créée seulement si elle n'existe pas. */
   function addExternal(sel) {
     var prenom = (prompt('Prénom du combattant non inscrit :') || '').trim();
     var nom = prenom ? (prompt('Nom de ' + prenom + ' :') || '').trim() : '';
@@ -182,7 +266,7 @@
       sel.innerHTML = list.map(function (r) {
         var extra = [r.ext ? 'non inscrit' : '', r.club, r.categoriePoids].filter(Boolean).join(' · ');
         return '<option value="' + esc(r.id) + '">' + esc(fullName(r)) + (extra ? ' — ' + esc(extra) : '') + '</option>';
-      }).join('') + '<option value="__new">+ Combattant non inscrit…</option>';
+      }).join('') + '<option value="__new">+ Chercher une fiche TrophyRec…</option>';
       sel.value = keep && keep[pair[1]] ? keep[pair[1]] : (f ? String(f.id) : '');
       sel.setAttribute('data-prev', sel.value);
     });
@@ -211,10 +295,7 @@
   async function resolveFighters(m) {
     if (!fightersSynced) {
       $('t19DlgMsg').textContent = 'Préparation des fiches combattants…';
-      await post('/api/trophyrec/sync-fighters', {});
-      var list = await post('/api/trophyrec/accounts', { action: 'list' });
-      data.fighters = list.accounts || [];
-      fightersSynced = true;
+      await ensureFighters();
     }
     async function find(f) {
       if (f.ext) {
@@ -334,12 +415,26 @@
     ['t19F1', 't19F2'].forEach(function (id) {
       $(id).addEventListener('change', function () {
         var sel = $(id);
-        if (sel.value === '__new') { addExternal(sel); return; }
+        if (sel.value === '__new') { openPick(sel); return; }
         sel.setAttribute('data-prev', sel.value);
         refreshCorners();
       });
     });
-    $('t19DlgCancel').addEventListener('click', function () { $('t19Dlg').close(); });
+    $('t19PickQ').addEventListener('input', renderPick);
+    $('t19PickQ').addEventListener('keydown', function (e) {
+      if (e.key === 'Enter') e.preventDefault();
+    });
+    $('t19PickList').addEventListener('click', function (e) {
+      var btn = e.target.closest('[data-pick]');
+      if (btn) useFiche(btn.getAttribute('data-pick'));
+    });
+    $('t19PickNew').addEventListener('click', function () {
+      var sel = pickSel;
+      closePick(false);
+      if (sel) addExternal(sel);
+    });
+    $('t19PickCancel').addEventListener('click', function () { closePick(true); });
+    $('t19DlgCancel').addEventListener('click', function () { closePick(false); $('t19Dlg').close(); });
     $('t19DlgDelete').addEventListener('click', deleteDecision);
   });
 })();

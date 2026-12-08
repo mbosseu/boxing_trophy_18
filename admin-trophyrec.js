@@ -305,20 +305,31 @@
 
   var GYM_SHORT = { minimes: 'BC Minimes', 'etats-unis': 'BC Etats-Unis', 'st-cyprien': 'BC Saint-Cyprien', ramonville: 'BC Ramonville', portet: 'BC Portet', moteka: 'Moteka', autre: 'Autre club' };
 
+  function fighterHay(f) {
+    var club = f.gym_id === 'autre' && f.gym_other ? f.gym_other : (GYM_SHORT[f.gym_id] || '');
+    return (f.prenom + ' ' + f.nom + ' ' + (f.alias || '') + ' ' + club).toLowerCase()
+      .normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  }
+
   function fillFighterSelects() {
+    var q = '';
+    var search = document.getElementById('trFighterSearch');
+    if (search) q = search.value.trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
     var list = (window.__trFighters || []).slice().sort(function (a, b) {
-      return ((a.prenom || '') + (a.nom || '')).localeCompare((b.prenom || '') + (b.nom || ''));
+      return ((a.prenom || '') + (a.nom || '')).localeCompare((b.prenom || '') + (b.nom || ''), 'fr');
     });
-    var opts = '<option value="">Choisir…</option>' + list.map(function (f) {
-      var club = f.gym_id === 'autre' && f.gym_other ? f.gym_other : (GYM_SHORT[f.gym_id] || '');
-      var extra = [f.sexe, club, f.account_status === 'ferme' ? 'compte fermé' : ''].filter(Boolean).join(' · ');
-      return '<option value="' + esc(f.id) + '">' + esc(nameOf(f.id)) + (extra ? ' (' + esc(extra) + ')' : '') + '</option>';
-    }).join('');
     ['trFighterA', 'trFighterB'].forEach(function (id) {
       var el = document.getElementById(id);
       if (!el) return;
       var keep = el.value;
-      el.innerHTML = opts;
+      var shown = list.filter(function (f) {
+        return !q || String(f.id) === keep || fighterHay(f).indexOf(q) >= 0;
+      });
+      el.innerHTML = '<option value="">Choisir…</option>' + shown.map(function (f) {
+        var club = f.gym_id === 'autre' && f.gym_other ? f.gym_other : (GYM_SHORT[f.gym_id] || '');
+        var extra = [f.sexe, club, f.account_status === 'ferme' ? 'compte fermé' : ''].filter(Boolean).join(' · ');
+        return '<option value="' + esc(f.id) + '">' + esc(nameOf(f.id)) + (extra ? ' (' + esc(extra) + ')' : '') + '</option>';
+      }).join('');
       el.value = keep;
     });
   }
@@ -493,6 +504,8 @@
     var boutForm = document.getElementById('trBoutForm');
     if (boutForm) {
       resetBoutForm();
+      var fighterSearch = document.getElementById('trFighterSearch');
+      if (fighterSearch) fighterSearch.addEventListener('input', fillFighterSelects);
       document.getElementById('trFighterA').addEventListener('change', prefillFromFighter);
       document.getElementById('trBoutCancel').addEventListener('click', resetBoutForm);
       boutForm.addEventListener('submit', async function (e) {

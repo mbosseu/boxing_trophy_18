@@ -404,6 +404,9 @@
                 <p style="font-size:13px;color:var(--text-dim);">Chaque résultat met à jour tout TrophyRec : classements, P4P, champions, résultats, clubs. Discipline, tableau et poids se remplissent depuis la fiche du combattant A, à vérifier.</p>
                 <form id="trBoutForm" style="display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));max-width:900px;align-items:end;">
                     <input type="hidden" id="trBoutId">
+                    <label style="grid-column:1/-1;">Chercher une fiche
+                        <input id="trFighterSearch" class="form-input" type="search" placeholder="Nom, prénom ou club" autocomplete="off">
+                    </label>
                     <label>Combattant A <select id="trFighterA" class="form-select" required></select></label>
                     <label>Combattant B <select id="trFighterB" class="form-select" required></select></label>
                     <label>Resultat
@@ -574,6 +577,16 @@
                     <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
                         <label>Coin 1 <select id="t19F1" class="form-select"></select></label>
                         <label>Coin 2 <select id="t19F2" class="form-select"></select></label>
+                    </div>
+                    <div id="t19Pick" hidden style="gap:8px;">
+                        <label>Fiches TrophyRec
+                            <input id="t19PickQ" class="form-input" type="search" placeholder="Nom, prénom ou club" autocomplete="off">
+                        </label>
+                        <div id="t19PickList" style="max-height:220px;overflow:auto;border:1px solid rgba(255,255,255,.12);border-radius:10px;"></div>
+                        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                            <button type="button" class="btn btn-outline btn-sm" id="t19PickNew">Pas dans la liste : nouveau nom</button>
+                            <button type="button" class="btn btn-ghost btn-sm" id="t19PickCancel">Revenir au coin</button>
+                        </div>
                     </div>
                     <p id="t19OppNote" style="margin:-6px 0 0;font-size:12px;color:var(--gold);" hidden>Adversaire modifié : la carte du Trophy 19 sera corrigée à l'enregistrement.</p>
                     <fieldset style="border:0;padding:0;margin:0;display:grid;gap:8px;">
@@ -1188,7 +1201,7 @@ create policy "Accès public total" on match_metadata
     <script src="poster.js?v=11"></script>
     <script src="trophyrec.js"></script>
     <script src="admin.js?v=29"></script>
-    <script src="admin-trophyrec.js?v=9"></script>
-    <script src="admin-t19.js?v=8"></script>
+    <script src="admin-trophyrec.js?v=10"></script>
+    <script src="admin-t19.js?v=9"></script>
 </body>
 </html>
