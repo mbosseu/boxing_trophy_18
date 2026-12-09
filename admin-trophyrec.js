@@ -466,11 +466,17 @@
     initAccounts();
     initProfileDialog();
 
-    document.querySelectorAll('.tab-btn').forEach(function (btn) {
-      btn.addEventListener('click', function () {
-        if (btn.getAttribute('data-tab') === 'trophyrec') loadLists();
-      });
-    });
+    function ensureLists() {
+      var panel = document.getElementById('adminPanel');
+      if (!panel || panel.hidden || !tab.classList.contains('active')) return;
+      if (window.__trAccountsLoaded) return;
+      loadLists();
+    }
+    var panel = document.getElementById('adminPanel');
+    if (panel) {
+      new MutationObserver(ensureLists).observe(panel, { attributes: true, attributeFilter: ['hidden'] });
+    }
+    ensureLists();
 
     var syncBtn = document.getElementById('trSyncBtn');
     if (syncBtn) {
