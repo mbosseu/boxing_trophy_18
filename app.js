@@ -260,6 +260,7 @@ function initRegistrationDeadline() {
     const diff = deadline.getTime() - now.getTime();
     if (!registrationsAreOpen()) {
       markClosed();
+      if (title) title.textContent = 'Inscriptions closes';
       if (kicker) kicker.textContent = 'Inscriptions closes';
       return true;
     }
@@ -267,6 +268,7 @@ function initRegistrationDeadline() {
     // plus de compte a rebours, l'etiquette suit l'etat reel.
     if (diff <= 0) {
       markClosed();
+      if (title) title.textContent = 'Inscriptions ouvertes';
       if (kicker) kicker.textContent = 'Inscriptions ouvertes';
       return true;
     }
