@@ -50,7 +50,55 @@
     return state.open;
   }
 
+  var CLOSED_COPY =
+    'Les inscriptions au Boxing Center Trophy 20 sont closes. Rendez-vous le samedi 12 décembre à 19 h au Boxing Center de Portet-sur-Garonne.';
+
+  function setSignupLinks(hidden) {
+    document.querySelectorAll(
+      'a.nav-cta[href="#inscription"], a.nav-cta[href="#licence"], a.nav-cta[href="/#licence"],' +
+      'a.btn[href="#licence"], a.btn[href="/#licence"], a.btn[href="#inscription"],' +
+      'a.tr-cta[href="#licence"], a.tr-cta[href="/#licence"]'
+    ).forEach(function (a) {
+      a.hidden = hidden;
+    });
+  }
+
+  function applyLicenceClosed() {
+    var licence = document.getElementById('licence');
+    if (!licence) return;
+    var cap = licence.querySelector('.g-cap');
+    var title = licence.querySelector('.g-title');
+    var lead = licence.querySelector('.g-lead');
+    if (cap) cap.textContent = 'Inscriptions fermées';
+    if (title) title.innerHTML = 'Les inscriptions sont <span class="g-gold">closes</span>';
+    if (lead) lead.textContent = CLOSED_COPY;
+    var verify = document.getElementById('ficheVerify');
+    var choice = document.getElementById('ficheChoice');
+    var pay = document.getElementById('fichePay');
+    var finishing = (choice && !choice.hidden) || (pay && !pay.hidden);
+    if (verify && !finishing) verify.hidden = true;
+  }
+
+  function applyLicenceOpen() {
+    var licence = document.getElementById('licence');
+    if (!licence) return;
+    var cap = licence.querySelector('.g-cap');
+    var title = licence.querySelector('.g-title');
+    var lead = licence.querySelector('.g-lead');
+    if (cap) cap.textContent = 'Etape 1';
+    if (title) title.innerHTML = 'Je participe aux <span class="g-gold">Trophy</span>';
+    if (lead) {
+      lead.textContent =
+        'Nom, prénom, date de naissance. On regarde si tu as déjà réglé les frais de participation de la saison 2026-2027.';
+    }
+    var verify = document.getElementById('ficheVerify');
+    if (verify) verify.hidden = false;
+  }
+
   function applyClosedUI() {
+    applyLicenceClosed();
+    setSignupLinks(true);
+
     var section = document.getElementById('inscription');
     if (!section) return;
 
@@ -58,10 +106,7 @@
     if (tag) tag.textContent = 'Inscriptions fermées';
 
     var desc = section.querySelector('.section-desc');
-    if (desc) {
-      desc.textContent =
-        'Les inscriptions au Boxing Center Trophy 20 sont closes. Rendez-vous le samedi 12 décembre à 19 h au Boxing Center de Portet-sur-Garonne.';
-    }
+    if (desc) desc.textContent = CLOSED_COPY;
 
     var steps = section.querySelector('.form-steps');
     var form = document.getElementById('registrationForm');
@@ -77,15 +122,12 @@
     if (idCard) idCard.hidden = true;
     if (success) success.classList.remove('visible');
     if (closed) closed.hidden = false;
-
-    document.querySelectorAll('a.nav-cta[href="#inscription"], a.nav-cta[href="#licence"]').forEach(function (a) {
-      a.hidden = true;
-    });
-    var heroCta = document.querySelector('.hero-cta-group .btn-primary[href="#licence"], .hero-cta-group .btn-primary[href="#inscription"]');
-    if (heroCta) heroCta.hidden = true;
   }
 
   function applyOpenUI() {
+    applyLicenceOpen();
+    setSignupLinks(false);
+
     var section = document.getElementById('inscription');
     if (!section) return;
 
@@ -108,21 +150,17 @@
     var idCard = document.getElementById('idCard');
     if (idCard) idCard.hidden = false;
     if (typeof BT20Inscription !== 'undefined') BT20Inscription.render();
-
-    document.querySelectorAll('a.nav-cta[href="#inscription"], a.nav-cta[href="#licence"]').forEach(function (a) {
-      a.hidden = false;
-    });
-    var heroCta = document.querySelector('.hero-cta-group .btn-primary[href="#licence"], .hero-cta-group .btn-primary[href="#inscription"]');
-    if (heroCta) heroCta.hidden = false;
   }
 
   async function applyRegistrationGateUI() {
-    await fetchRegistrationOpenState();
-    if (state.open) {
-      applyOpenUI();
-    } else {
-      applyClosedUI();
+    try {
+      await fetchRegistrationOpenState();
+    } catch (e) {
+      state.open = false;
+      state.loaded = true;
     }
+    if (state.open) applyOpenUI();
+    else applyClosedUI();
     return state.open;
   }
 

@@ -13,7 +13,7 @@
  * Appel côté serveur : les API de la boutique n'acceptent pas les appels d'un autre site.
  */
 const { adminClient } = require('../../lib/supabase-admin');
-const { savePending } = require('../../lib/fiche-saison');
+const { savePending, registrationsOpen } = require('../../lib/fiche-saison');
 
 const BOUTIQUE_URL = String(process.env.BOUTIQUE_URL || 'https://boutique.boxingcenter.fr').replace(/\/$/, '');
 const PRODUCT_ID = 'licence-loisirs-trophy';
@@ -161,9 +161,17 @@ module.exports = async function handler(req, res) {
   const { data, errors } = validate(body || {});
   if (errors.length) return res.status(400).json({ ok: false, errors });
 
+  const supabase = adminClient();
+  try {
+    if (!(await registrationsOpen(supabase))) {
+      return res.status(403).json({ ok: false, error: 'Les inscriptions au Boxing Center Trophy 20 sont closes.' });
+    }
+  } catch (e) {
+    return res.status(500).json({ ok: false, error: 'Impossible de vérifier les inscriptions. Réessayez dans un instant.' });
+  }
+
   const out = await createCheckout(data);
   if (out[1].ok) {
-    const supabase = adminClient();
     if (supabase) {
       try {
         await savePending(supabase, {

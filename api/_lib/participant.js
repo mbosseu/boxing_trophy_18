@@ -356,6 +356,7 @@ async function actIdentify(sb, body) {
 }
 
 async function actCotisationStart(sb, body) {
+  if (!(await registrationsOpen(sb))) return [403, { error: 'Les inscriptions au Trophy 20 sont fermées.' }];
   const t = readToken(body.token);
   if (!t) return EXPIRED;
   const id = identityFromToken(t);

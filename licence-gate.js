@@ -166,6 +166,10 @@
       var prenom = val('fichePrenom');
       var nom = val('ficheNom');
       var date = val('ficheNaissance');
+      if (global.BT18RegistrationGate && !global.BT18RegistrationGate.isRegistrationOpen()) {
+        setMsg('ficheMsg', 'Les inscriptions au Boxing Center Trophy 20 sont closes.');
+        return;
+      }
       if (!prenom || !nom || !date) {
         setMsg('ficheMsg', 'Nom, prénom et date de naissance.');
         return;
@@ -207,6 +211,10 @@
     btn.addEventListener('click', function () {
       var email = val('ficheEmail');
       var tel = val('ficheTel').replace(/[\s.\-()]/g, '').replace(/^(\+33|0033)/, '0');
+      if (global.BT18RegistrationGate && !global.BT18RegistrationGate.isRegistrationOpen()) {
+        setMsg('fichePayMsg', 'Les inscriptions au Boxing Center Trophy 20 sont closes.');
+        return;
+      }
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) {
         setMsg('fichePayMsg', 'E-mail invalide.');
         return;

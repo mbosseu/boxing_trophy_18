@@ -266,7 +266,7 @@
     try { list = await loadSchedule(); } catch (e) { list = []; }
     var head = '<p class="rx-day">Samedi 12 décembre · Boxing Center Portet</p>';
     if (!list.length) {
-      var msg = empty('La carte du Trophy 20 sera publiée ici dès que les combats sont faits. <a href="/#licence" style="color:var(--g-gold-2)">Les inscriptions sont ouvertes</a>.');
+      var msg = empty('La carte du Trophy 20 sera publiée ici dès que les combats sont faits.');
       $('rxSchedule').innerHTML = head + msg;
       $('rxScheduleFull').innerHTML = head + msg;
       return;
