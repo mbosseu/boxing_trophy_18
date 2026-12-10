@@ -2987,3 +2987,44 @@ button, .btn, .tab-btn, .swap-item, .modal-close {
     }
 }
 
+
+.match-search-wrap {
+    margin: 0 0 12px;
+    max-width: 420px;
+}
+.match-search-wrap label {
+    display: block;
+    font-size: 11px;
+    color: var(--text-dim);
+    text-transform: uppercase;
+    font-weight: 600;
+    letter-spacing: 0.5px;
+    margin-bottom: 6px;
+}
+#matchFighterSearch {
+    width: 100%;
+    min-height: 44px;
+}
+.match-change-btn {
+    min-height: 44px;
+    min-width: 44px;
+    padding: 8px 12px;
+    flex-shrink: 0;
+}
+button.match-fighter.empty-slot {
+    width: 100%;
+    font-family: inherit;
+    cursor: pointer;
+    min-height: 48px;
+}
+.swap-list {
+    max-height: min(60vh, 520px);
+}
+.swap-item {
+    min-height: 44px;
+}
+
+#manualMatchSearch {
+    min-height: 44px;
+    width: 100%;
+}

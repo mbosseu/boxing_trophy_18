@@ -1576,133 +1576,231 @@
     const manualMatchSearch = $('#manualMatchSearch');
     let manualMatchSourceIndex = null;
     let manualMatchSearchVal = '';
+    let manualPickSide = 2;
 
-    function getMatchedFighterIds() {
-        const ids = new Set();
-        matches.forEach(m => {
-            if (m.type === 'pair') {
-                if (m.fighter1) ids.add(m.fighter1.id);
-                if (m.fighter2) ids.add(m.fighter2.id);
-            }
-        });
-        return ids;
+    function placementOf(fighterId) {
+        var id = String(fighterId);
+        for (var i = 0; i < matches.length; i++) {
+            var m = matches[i];
+            if (m.fighter1 && String(m.fighter1.id) === id) return { match: m, side: 1 };
+            if (m.fighter2 && String(m.fighter2.id) === id) return { match: m, side: 2 };
+        }
+        return null;
     }
 
-    function openManualMatchModal(matchIdx) {
-        manualMatchSourceIndex = matchIdx;
-        const sourceMatch = matches[matchIdx];
-        const sourceFighter = sourceMatch.fighter1;
+    function otherCorner(m, fighterId) {
+        var id = String(fighterId);
+        if (m.fighter1 && String(m.fighter1.id) === id) return m.fighter2 || null;
+        if (m.fighter2 && String(m.fighter2.id) === id) return m.fighter1 || null;
+        return null;
+    }
 
-        $('#manualMatchFighterInfo').textContent = `${sourceFighter.prenom} ${sourceFighter.nom} (${sourceFighter.club || '—'}) — ${sourceMatch.sexe} / ${sourceMatch.categoriePoids} / ${sourceMatch.niveau}`;
+    function knownDiscipline(f) {
+        var d = (f && f.discipline) || '';
+        if (d === 'Boxe Anglaise' || d === 'Pied-Poing') return d;
+        return '';
+    }
+
+    function pullFighterOut(fighterId) {
+        var id = String(fighterId);
+        for (var i = matches.length - 1; i >= 0; i--) {
+            var m = matches[i];
+            var on1 = m.fighter1 && String(m.fighter1.id) === id;
+            var on2 = m.fighter2 && String(m.fighter2.id) === id;
+            if (!on1 && !on2) continue;
+            if (m.fighter1 && m.fighter2) {
+                var stay = on1 ? m.fighter2 : m.fighter1;
+                m.fighter1 = stay;
+                m.fighter2 = null;
+                m.type = 'waiting';
+                m.winner = null;
+                m.match_number = null;
+                m.tier = null;
+                if (stay.sexe) m.sexe = stay.sexe;
+                if (stay.categoriePoids) m.categoriePoids = stay.categoriePoids;
+                if (stay.niveau) m.niveau = stay.niveau;
+                if (stay.discipline) m.discipline = stay.discipline;
+            } else {
+                matches.splice(i, 1);
+            }
+        }
+    }
+
+    function openManualMatchModal(matchIdx, side) {
+        manualMatchSourceIndex = matchIdx;
+        manualPickSide = side === 1 ? 1 : 2;
+        var sourceMatch = matches[matchIdx];
+        if (!sourceMatch) return;
+        var stay = manualPickSide === 1 ? sourceMatch.fighter2 : sourceMatch.fighter1;
+        var slot = manualPickSide === 1 ? 'coin rouge' : 'coin bleu';
+        var text = stay
+            ? ((stay.prenom || '') + ' ' + (stay.nom || '') + ' reste en face. Vous choisissez le ' + slot + '.')
+            : ('Vous choisissez le ' + slot + '.');
+        text += " Même sexe. Le poids et le niveau peuvent être différents. S'il a déjà un combat, il en sort et l'autre reste en attente.";
+        $('#manualMatchFighterInfo').textContent = text;
         $('#manualMatchSearch').value = '';
         manualMatchSearchVal = '';
-
         renderManualMatchList();
         manualMatchModal.classList.add('is-open');
     }
 
     function renderManualMatchList() {
-        const list = $('#manualMatchList');
-        list.innerHTML = '';
+        var listEl = $('#manualMatchList');
+        if (!listEl || manualMatchSourceIndex === null) return;
+        var sourceMatch = matches[manualMatchSourceIndex];
+        if (!sourceMatch) return;
+        var stay = manualPickSide === 1 ? sourceMatch.fighter2 : sourceMatch.fighter1;
+        var current = manualPickSide === 1 ? sourceMatch.fighter1 : sourceMatch.fighter2;
+        var stayId = stay ? String(stay.id) : '';
+        var currentId = current ? String(current.id) : '';
+        var stayPoids = (stay && stay.categoriePoids) || sourceMatch.categoriePoids || '';
+        var stayNiveau = (stay && stay.niveau) || sourceMatch.niveau || '';
+        var stayDisc = knownDiscipline(stay);
+        var q = (manualMatchSearchVal || '').toLowerCase();
 
-        const sourceMatch = matches[manualMatchSourceIndex];
-        const sourceFighter = sourceMatch.fighter1;
-        const matchedIds = getMatchedFighterIds();
-
-        let candidates = registrations.filter(r => {
-            if (r.id === sourceFighter.id) return false;
-            if (r.sexe !== sourceMatch.sexe) return false; // MUST be same sex
-            if (!canPairDisciplines(sourceMatch.discipline, r.discipline)) return false;
-            if (matchedIds.has(r.id)) return false; // MUST not be already matched in a pair
-            
-            if (manualMatchSearchVal) {
-                const name = (r.prenom + ' ' + r.nom).toLowerCase();
-                const club = (r.club || '').toLowerCase();
-                const q = manualMatchSearchVal.toLowerCase();
-                return name.indexOf(q) !== -1 || club.indexOf(q) !== -1;
+        var candidates = registrations.filter(function (r) {
+            if (stayId && String(r.id) === stayId) return false;
+            if (currentId && String(r.id) === currentId) return false;
+            if (r.sexe !== sourceMatch.sexe) return false;
+            var d = knownDiscipline(r);
+            if (stayDisc && d && !canPairDisciplines(stayDisc, d)) return false;
+            if (q) {
+                var blob = ((r.prenom || '') + ' ' + (r.nom || '') + ' ' + (r.club || '') + ' ' + (r.categoriePoids || '') + ' ' + (r.niveau || '') + ' ' + (r.discipline || '')).toLowerCase();
+                if (blob.indexOf(q) === -1) return false;
             }
             return true;
         });
 
-        candidates.sort((a, b) => {
-            const aSameDisc = a.discipline === sourceMatch.discipline ? 1 : 0;
-            const bSameDisc = b.discipline === sourceMatch.discipline ? 1 : 0;
-            const aSamePoids = a.categoriePoids === sourceMatch.categoriePoids ? 1 : 0;
-            const bSamePoids = b.categoriePoids === sourceMatch.categoriePoids ? 1 : 0;
-            const aSameNiveau = a.niveau === sourceMatch.niveau ? 1 : 0;
-            const bSameNiveau = b.niveau === sourceMatch.niveau ? 1 : 0;
-
-            const scoreA = aSameDisc * 4 + aSamePoids * 2 + aSameNiveau;
-            const scoreB = bSameDisc * 4 + bSamePoids * 2 + bSameNiveau;
-
-            return scoreB - scoreA;
+        candidates.sort(function (a, b) {
+            function rank(c) {
+                var fit = 0;
+                if (stayPoids && c.categoriePoids === stayPoids) fit += 4;
+                if (stayNiveau && c.niveau === stayNiveau) fit += 2;
+                if (!placementOf(c.id)) fit += 1;
+                return fit;
+            }
+            var diff = rank(b) - rank(a);
+            if (diff) return diff;
+            return ((a.nom || '') + (a.prenom || '')).localeCompare((b.nom || '') + (b.prenom || ''), 'fr');
         });
 
-        if (candidates.length === 0) {
-            list.innerHTML = '<p style="color:var(--text-dim);font-size:13px;padding:12px;text-align:center;">Aucun combattant disponible pour association.</p>';
+        if (!candidates.length) {
+            listEl.innerHTML = '<div style="padding:12px; text-align:center; color:var(--text-dim); font-size:13px;">' +
+                (q ? 'Aucun nom pour cette recherche.' : "Personne d'autre de ce sexe.") +
+                '</div>';
             return;
         }
 
-        candidates.forEach(c => {
-            const isIdeal = c.categoriePoids === sourceMatch.categoriePoids && c.niveau === sourceMatch.niveau;
-            const badgeClass = isIdeal ? 'badge-success' : 'badge-warning';
-            const matchStatusText = isIdeal ? 'Idéal' : 'Différent';
+        listEl.innerHTML = candidates.map(function (c) {
+            var place = placementOf(c.id);
+            var state = 'Sans combat';
+            if (place && place.match && place.match.fighter1 && place.match.fighter2) {
+                var opp = otherCorner(place.match, c.id);
+                state = opp ? ('Déjà contre ' + (opp.prenom || '') + ' ' + (opp.nom || '')).trim() : 'Déjà en combat';
+            } else if (place) {
+                state = 'En attente';
+            }
+            var notes = [];
+            if (c.categoriePoids && stayPoids && c.categoriePoids !== stayPoids) notes.push('autre poids');
+            if (c.niveau && stayNiveau && c.niveau !== stayNiveau) notes.push('autre niveau');
+            if (stayDisc && knownDiscipline(c) && knownDiscipline(c) !== stayDisc) notes.push('autre discipline');
+            var detail = [c.categoriePoids, c.niveau, c.discipline, c.club || ''].filter(Boolean).join(' - ');
+            var badge = notes.length ? notes.join(', ') : 'Même poids et niveau';
+            return '<div class="swap-item" data-pick-id="' + escapeHtml(String(c.id)) + '">' +
+                '<div><div class="swap-item-name">' + escapeHtml(((c.prenom || '') + ' ' + (c.nom || '')).trim()) + '</div>' +
+                '<div class="swap-item-detail">' + escapeHtml(detail) + ' - ' + escapeHtml(state) + '</div></div>' +
+                '<span class="swap-item-detail">' + escapeHtml(badge) + '</span></div>';
+        }).join('');
 
-            const item = document.createElement('div');
-            item.className = 'swap-item';
-            item.style.padding = '12px';
-            item.innerHTML = 
-                '<div>' +
-                    '<span class="swap-item-name">' + escapeHtml(c.prenom) + ' ' + escapeHtml(c.nom) + '</span>' +
-                    '<span class="swap-item-detail"> — ' + escapeHtml(c.discipline || '—') + ' / ' + escapeHtml(c.categoriePoids) + ' / ' + escapeHtml(c.niveau) + '</span>' +
-                '</div>' +
-                '<div style="display:flex; align-items:center; gap:8px;">' +
-                    '<span class="badge ' + badgeClass + '" style="font-size:10px;">' + matchStatusText + '</span>' +
-                    '<span class="badge badge-info" style="font-size:11px;">' + escapeHtml(c.club || '—') + '</span>' +
-                '</div>';
-
-            item.addEventListener('click', () => {
-                performManualMatch(c);
+        listEl.querySelectorAll('[data-pick-id]').forEach(function (el) {
+            el.addEventListener('click', function () {
+                var id = el.getAttribute('data-pick-id');
+                var selected = registrations.find(function (r) { return String(r.id) === id; });
+                if (selected) performManualMatch(selected);
             });
-            list.appendChild(item);
         });
     }
 
-    async function performManualMatch(selectedFighter) {
-        const sourceMatch = matches[manualMatchSourceIndex];
+    async function performManualMatch(selected) {
+        var target = matches[manualMatchSourceIndex];
+        if (!target || !selected) return;
+        if (selected.sexe !== target.sexe) {
+            alert('On ne mélange pas homme et femme.');
+            return;
+        }
+        var side = manualPickSide === 1 ? 1 : 2;
+        var stay = side === 1 ? target.fighter2 : target.fighter1;
+        var stayDisc = knownDiscipline(stay);
+        var newDisc = knownDiscipline(selected);
+        if (stayDisc && newDisc && !canPairDisciplines(stayDisc, newDisc)) {
+            alert('Ces deux disciplines ne peuvent pas se rencontrer.');
+            return;
+        }
 
-        // Upgrade match type to pair
-        sourceMatch.type = 'pair';
-        sourceMatch.fighter2 = fighterSnapshot(selectedFighter);
+        var place = placementOf(selected.id);
+        if (place && place.match === target && place.side === side) {
+            closeManualMatchModalFn();
+            return;
+        }
 
-        // Remove the target fighter from any standalone matches they had
-        matches = matches.filter(m => {
-            if (m.type === 'waiting' && m.fighter1.id === selectedFighter.id) {
-                return false;
+        var movedOff = null;
+        var replaced = null;
+        if (place && place.match === target) {
+            var red = target.fighter1;
+            target.fighter1 = target.fighter2;
+            target.fighter2 = red;
+            target.winner = null;
+        } else {
+            if (place) {
+                movedOff = otherCorner(place.match, selected.id);
+                pullFighterOut(selected.id);
             }
-            return true;
-        });
+            if (matches.indexOf(target) < 0) {
+                showNotification('Combat introuvable, reessaie.');
+                renderMatches();
+                return;
+            }
+            replaced = side === 1 ? target.fighter1 : target.fighter2;
+            var snap = fighterSnapshot(selected);
+            if (side === 1) target.fighter1 = snap;
+            else target.fighter2 = snap;
+            if (replaced && String(replaced.id) !== String(selected.id)) {
+                matches.push({
+                    type: 'waiting',
+                    fighter1: replaced,
+                    fighter2: null,
+                    sexe: replaced.sexe || target.sexe,
+                    categoriePoids: replaced.categoriePoids || target.categoriePoids,
+                    niveau: replaced.niveau || target.niveau,
+                    discipline: replaced.discipline || target.discipline || null,
+                    winner: null
+                });
+            } else {
+                replaced = null;
+            }
+            if (target.fighter1 && target.fighter2) target.type = 'pair';
+            else {
+                target.type = 'waiting';
+                target.match_number = null;
+                if (!target.fighter1 && target.fighter2) {
+                    target.fighter1 = target.fighter2;
+                    target.fighter2 = null;
+                }
+            }
+            target.winner = null;
+        }
 
-        const saved = await saveMatches();
+        enrichMatchesFromRegistrations();
+        var saved = await saveMatches();
+        closeManualMatchModalFn();
+        if (!saved) return;
         renderMatches();
         renderAfficheTab();
-        closeManualMatchModalFn();
         renderDashboard();
-        if (saved) showNotification('✅ Combat enregistré');
-
-        // Visual feedback animation
-        setTimeout(() => {
-            const pairs = matchesContainer.querySelectorAll('.match-pair');
-            pairs.forEach(pair => {
-                const names = pair.textContent;
-                if (names.indexOf(selectedFighter.nom) !== -1 && names.indexOf(sourceMatch.fighter1.nom) !== -1) {
-                    pair.classList.add('match-updated');
-                    setTimeout(() => {
-                        pair.classList.remove('match-updated');
-                    }, 1200);
-                }
-            });
-        }, 50);
+        var bits = [((selected.prenom || '') + ' ' + (selected.nom || '')).trim() + ' est sur ce combat.'];
+        if (movedOff) bits.push(((movedOff.prenom || '') + ' ' + (movedOff.nom || '')).trim() + ' repasse en attente.');
+        if (replaced) bits.push(((replaced.prenom || '') + ' ' + (replaced.nom || '')).trim() + ' repasse en attente.');
+        showNotification(bits.join(' '));
     }
 
     function closeManualMatchModalFn() {
@@ -1810,6 +1908,14 @@
 
     // ── CRUD and Export Handlers init ──
     function initCRUDHandlers() {
+        var fightSearch = document.getElementById('matchFighterSearch');
+        if (fightSearch && !fightSearch.dataset.bound) {
+            fightSearch.dataset.bound = '1';
+            fightSearch.addEventListener('input', function () {
+                matchFighterQuery = fightSearch.value.trim().toLowerCase();
+                renderMatches();
+            });
+        }
         // Refresh button click handler
         const refreshBtn = $('#refreshBtn');
         const refreshBtnIcon = $('#refreshBtnIcon');
@@ -2061,6 +2167,22 @@
     //  RENDER MATCHES
     // ═══════════════════════════════════════════════════════
     var matchDisciplineFilter = '';
+    var matchFighterQuery = '';
+
+    function fightNameBlob(m) {
+        return [m.fighter1, m.fighter2].map(function (f) {
+            return f ? ((f.prenom || '') + ' ' + (f.nom || '') + ' ' + (f.club || '')) : '';
+        }).join(' ').toLowerCase();
+    }
+
+    function fighterLine(f) {
+        if (!f) return '—';
+        var bits = [];
+        if (f.categoriePoids) bits.push(f.categoriePoids);
+        if (f.niveau) bits.push(f.niveau);
+        bits.push(f.club || '—');
+        return escapeHtml(bits.join(' - '));
+    }
 
     function renderMatches() {
         if (matches.length === 0) {
@@ -2075,13 +2197,28 @@
         // Group matches by discipline > sexe > poids > niveau for display
         var grouped = {};
         matches.forEach(function (m, idx) {
+            if (matchFighterQuery && fightNameBlob(m).indexOf(matchFighterQuery) === -1) return;
+            var f1 = m.fighter1 || {};
+            var f2 = m.fighter2 || {};
+            var p1 = f1.categoriePoids || m.categoriePoids || '';
+            var n1 = f1.niveau || m.niveau || '';
+            var p2 = f2.categoriePoids || '';
+            var n2 = f2.niveau || '';
+            var poids = p1;
+            var niveau = n1;
+            if (p2 && p2 !== p1) poids = p1 + ' / ' + p2;
+            if (n2 && n2 !== n1) niveau = n1 + ' / ' + n2;
             var disc = m.discipline || 'Boxe Anglaise';
-            var key = disc + '||' + m.sexe + '||' + m.categoriePoids + '||' + m.niveau;
+            var key = disc + '||' + (m.sexe || '') + '||' + poids + '||' + niveau;
             if (!grouped[key]) {
-                grouped[key] = { discipline: disc, sexe: m.sexe, poids: m.categoriePoids, niveau: m.niveau, items: [] };
+                grouped[key] = { discipline: disc, sexe: m.sexe, poids: poids, niveau: niveau, items: [] };
             }
             grouped[key].items.push({ match: m, index: idx });
         });
+        if (!Object.keys(grouped).length) {
+            matchesContainer.innerHTML = '<p class="table-info-hint">Aucun combat avec ce nom.</p>';
+            return;
+        }
 
         // Un bloc par discipline, chacun avec son bandeau de couleur
         var discList = disciplines();
@@ -2090,7 +2227,11 @@
         function discBlock(name) {
             if (discBlocks[name]) return discBlocks[name];
             var meta = discList.find(function (d) { return d.key === name; }) || { key: name, icon: '🥋', cls: 'other' };
-            var discMatches = matches.filter(function (m) { return (m.discipline || 'Boxe Anglaise') === name; });
+            var discMatches = matches.filter(function (m) {
+                if ((m.discipline || 'Boxe Anglaise') !== name) return false;
+                if (matchFighterQuery && fightNameBlob(m).indexOf(matchFighterQuery) === -1) return false;
+                return true;
+            });
             var nPairs = discMatches.filter(function (m) { return m.type === 'pair'; }).length;
             var nWait = discMatches.length - nPairs;
             var block = document.createElement('section');
@@ -2178,23 +2319,19 @@
                                     '<span class="corner-badge red">Rouge</span>' +
                                     '<span class="fighter-name">' + escapeHtml(m.fighter1.prenom) + ' ' + escapeHtml(m.fighter1.nom) + '</span>' +
                                 '</div>' +
-                                '<span class="fighter-detail">' + escapeHtml(m.fighter1.club || '—') + '</span>' +
+                                '<span class="fighter-detail">' + fighterLine(m.fighter1) + '</span>' +
                             '</div>' +
-                            '<button class="btn-icon swap" title="Échanger ce combattant" data-swap-match="' + idx + '" data-swap-side="1">' +
-                                '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="17 1 21 5 17 9"/><path d="M3 11V9a4 4 0 014-4h14"/><polyline points="7 23 3 19 7 15"/><path d="M21 13v2a4 4 0 01-4 4H3"/></svg>' +
-                            '</button>' +
+                            '<button type="button" class="btn btn-outline btn-sm match-change-btn" data-pick-match="' + idx + '" data-pick-side="1">Changer</button>' +
                         '</div>' +
                         '<div class="match-vs">VS</div>' +
                         '<div class="match-fighter fighter-blue-corner">' +
-                            '<button class="btn-icon swap" title="Échanger ce combattant" data-swap-match="' + idx + '" data-swap-side="2">' +
-                                '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="17 1 21 5 17 9"/><path d="M3 11V9a4 4 0 014-4h14"/><polyline points="7 23 3 19 7 15"/><path d="M21 13v2a4 4 0 01-4 4H3"/></svg>' +
-                            '</button>' +
+                            '<button type="button" class="btn btn-outline btn-sm match-change-btn" data-pick-match="' + idx + '" data-pick-side="2">Changer</button>' +
                             '<div class="fighter-info" style="text-align:right;">' +
                                 '<div style="display:flex; align-items:center; justify-content:flex-end; gap:8px; margin-bottom: 2px;">' +
                                     '<span class="fighter-name">' + escapeHtml(m.fighter2.prenom) + ' ' + escapeHtml(m.fighter2.nom) + '</span>' +
                                     '<span class="corner-badge blue">Bleu</span>' +
                                 '</div>' +
-                                '<span class="fighter-detail">' + escapeHtml(m.fighter2.club || '—') + '</span>' +
+                                '<span class="fighter-detail">' + fighterLine(m.fighter2) + '</span>' +
                             '</div>' +
                         '</div>';
                     pairDiv.addEventListener('click', function (e) {
@@ -2214,16 +2351,12 @@
                                     '<span class="corner-badge red">Rouge</span>' +
                                     '<span class="fighter-name">' + escapeHtml(m.fighter1.prenom) + ' ' + escapeHtml(m.fighter1.nom) + '</span>' +
                                 '</div>' +
-                                '<span class="fighter-detail">' + escapeHtml(m.fighter1.club || '—') + '</span>' +
+                                '<span class="fighter-detail">' + fighterLine(m.fighter1) + '</span>' +
                             '</div>' +
-                            '<button class="btn-icon swap" title="Échanger ce combattant" data-swap-match="' + idx + '" data-swap-side="1">' +
-                                '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="17 1 21 5 17 9"/><path d="M3 11V9a4 4 0 014-4h14"/><polyline points="7 23 3 19 7 15"/><path d="M21 13v2a4 4 0 01-4 4H3"/></svg>' +
-                            '</button>' +
+                            '<button type="button" class="btn btn-outline btn-sm match-change-btn" data-pick-match="' + idx + '" data-pick-side="1">Changer</button>' +
                         '</div>' +
                         '<div class="match-vs">VS</div>' +
-                        '<div class="match-fighter fighter-blue-corner empty-slot" data-manual-match="' + idx + '" style="cursor:pointer; display:flex; justify-content:center; align-items:center; min-height:48px;">' +
-                            '<span>➕ Associer un adversaire</span>' +
-                        '</div>';
+                        '<button type="button" class="match-fighter fighter-blue-corner empty-slot match-change-btn" data-pick-match="' + idx + '" data-pick-side="2">Choisir l\'adversaire</button>';
                     pairDiv.addEventListener('click', function (e) {
                         if (e.target.closest('button')) return;
                         if (e.target.closest('[data-manual-match]')) {
@@ -2240,20 +2373,11 @@
             discBlock(g.discipline).appendChild(section);
         });
 
-        // Attach swap handlers
-        matchesContainer.querySelectorAll('[data-swap-match]').forEach(function (btn) {
+        matchesContainer.querySelectorAll('[data-pick-match]').forEach(function (btn) {
             btn.addEventListener('click', function () {
-                var matchIdx = parseInt(btn.dataset.swapMatch, 10);
-                var side = parseInt(btn.dataset.swapSide, 10);
-                openSwapModal(matchIdx, side);
-            });
-        });
-
-        // Attach manual match handlers
-        matchesContainer.querySelectorAll('[data-manual-match]').forEach(function (btn) {
-            btn.addEventListener('click', function () {
-                var matchIdx = parseInt(btn.dataset.manualMatch, 10);
-                openManualMatchModal(matchIdx);
+                var matchIdx = parseInt(btn.getAttribute('data-pick-match'), 10);
+                var side = parseInt(btn.getAttribute('data-pick-side'), 10);
+                openManualMatchModal(matchIdx, side);
             });
         });
     }
@@ -2262,6 +2386,8 @@
     //  SWAP MODAL
     // ═══════════════════════════════════════════════════════
     function openSwapModal(matchIdx, side) {
+        openManualMatchModal(matchIdx, side);
+        return;
         var match = matches[matchIdx];
         if (!match) return;
 

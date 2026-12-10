@@ -15,7 +15,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="/admin.css?v=12">
+    <link rel="stylesheet" href="/admin.css?v=13">
     <link rel="stylesheet" href="/poster.css?v=8">
 </head>
 <body>
@@ -340,13 +340,17 @@
                 </div>
             </div>
 
+            <div class="match-search-wrap">
+                <label for="matchFighterSearch">Chercher un nom</label>
+                <input type="search" id="matchFighterSearch" class="form-input" placeholder="Prénom, nom ou club" autocomplete="off">
+            </div>
             <div id="matchingContent">
                 <div id="noMatches" class="empty-state">
                     <span class="empty-icon">🥊</span>
                     <p>Aucun appariement généré. Cliquez sur « Générer les appariements » pour commencer.</p>
                 </div>
                 <div id="matchesContainer" hidden></div>
-                <p class="table-info-hint" style="margin-top:12px;">Cliquez sur un combat (hors boutons) pour voir les détails.</p>
+                <p class="table-info-hint" style="margin-top:12px;">Changer ou choisir un adversaire : toute la liste du même sexe s'affiche, même s'il a déjà un combat, un autre poids ou un autre niveau. Cliquez sur un combat (hors boutons) pour les détails.</p>
             </div>
         </section>
 
@@ -1182,11 +1186,11 @@ create policy "Accès public total" on match_metadata
     <div id="manualMatchModal" class="modal-overlay">
         <div class="modal-card">
             <div class="modal-header">
-                <h3>Associer un adversaire</h3>
+                <h3>Choisir un combattant</h3>
                 <button id="closeManualMatchModal" class="modal-close">&times;</button>
             </div>
             <div class="modal-body">
-                <p class="modal-desc" style="color:var(--text-dim);font-size:13px;margin-bottom:8px;">Sélectionnez un combattant à associer avec :</p>
+                <p class="modal-desc" style="color:var(--text-dim);font-size:13px;margin-bottom:8px;">Même sexe. Le poids et le niveau peuvent être différents. S'il a déjà un combat, il en sort et l'autre reste en attente.</p>
                 <div class="swap-fighter-info" id="manualMatchFighterInfo" style="margin-bottom: 16px; font-weight: 700; color: var(--gold); background:rgba(255,215,0,0.08); padding:10px; border-radius:6px; border:1px solid rgba(255,215,0,0.15);"></div>
                 
                 <div class="filter-group" style="margin-bottom: 12px; display:flex; flex-direction:column; gap:6px;">
@@ -1194,7 +1198,7 @@ create policy "Accès public total" on match_metadata
                     <input type="text" id="manualMatchSearch" class="form-input" placeholder="Rechercher par nom ou club..." style="padding:10px 14px; font-size:13px;">
                 </div>
 
-                <div class="swap-list" id="manualMatchList" style="max-height: 250px; overflow-y: auto; margin-top:8px; border:1px solid var(--border); border-radius:6px;">
+                <div class="swap-list" id="manualMatchList" style="overflow-y: auto; margin-top:8px; border:1px solid var(--border); border-radius:6px;">
                     <!-- Dynamically filled with eligible unmatched fighters -->
                 </div>
             </div>
@@ -1207,7 +1211,7 @@ create policy "Accès public total" on match_metadata
     <script src="/cloudinary-config.js?v=4"></script>
     <script src="/poster.js?v=11"></script>
     <script src="/trophyrec.js"></script>
-    <script src="/admin.js?v=31"></script>
+    <script src="/admin.js?v=32"></script>
     <script src="/admin-trophyrec.js?v=12"></script>
     <script src="/admin-t19.js?v=10"></script>
 </body>
