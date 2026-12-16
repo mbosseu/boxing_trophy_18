@@ -53,7 +53,8 @@
     var c = await supabaseClient.from('trophyrec_coaches').select('*').order('name');
     var b = await supabaseClient.from('trophyrec_bouts').select('*');
     window.__trCoaches = c.data || [];
-    window.__trBouts = b.data || [];
+    window.__trBouts = (b.data || []).filter(function (row) { return !row.deleted_at; });
+    window.__trMatches = await loadGalaMatches();
     fillFighterSelects();
     renderCoaches();
     renderBouts();
@@ -63,6 +64,14 @@
   /* ───────── Comptes combattants ───────── */
   var accFilter = 'all';
   var accQuery = '';
+  var trGala = 't20';
+  var trPoids = '';
+  var trName = '';
+  var GALAS = [
+    { id: 't20', label: 'Trophy 20', date: '2026-12-12' },
+    { id: 't19', label: 'Trophy 19', date: '2026-11-13' },
+    { id: 't18', label: 'Trophy 18', date: '' }
+  ];
 
   function esc(v) {
     return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) {
@@ -333,26 +342,146 @@
   var RES_LABEL = { a_win: 'Victoire', b_win: 'Victoire', draw: 'Nul', nc: 'Sans décision' };
   var METHOD_LABEL = { ud: 'Unanime (UD)', md: 'Majoritaire (MD)', sd: 'Partagée (SD)', decision: 'Décision', ko: 'KO', tko: 'TKO' };
 
-  function renderBouts() {
-    var tb = document.getElementById('trBoutsBody');
-    if (!tb) return;
-    var list = (window.__trBouts || []).slice().sort(function (a, b) {
-      return String(b.bout_date || b.created_at || '').localeCompare(String(a.bout_date || a.created_at || ''));
+  function normName(s) {
+    return String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').trim();
+  }
+
+  function latestGeneration(rows) {
+    var start = null;
+    rows.forEach(function (row) {
+      if (row.sort_order === 0 && typeof row.id === 'number' && (start === null || row.id > start)) start = row.id;
     });
-    if (!list.length) { tb.innerHTML = '<tr><td colspan="7" style="color:var(--text-dim)">Aucun résultat saisi.</td></tr>'; return; }
-    tb.innerHTML = list.map(function (b) {
-      var aWin = b.result !== 'b_win';
-      var left = aWin ? b.fighter_a : b.fighter_b;
-      var right = aWin ? b.fighter_b : b.fighter_a;
-      var res = b.result === 'draw' || b.result === 'nc'
-        ? '<span class="badge">' + RES_LABEL[b.result] + '</span>'
-        : '<span class="badge badge-success">V · ' + esc(METHOD_LABEL[b.method] || b.method || '') + (b.round ? ' R' + b.round : '') + '</span>';
-      var ed = /^t(\d+)$/.exec(b.edition_id || '');
-      return '<tr><td>' + esc(b.bout_date || '') + '</td><td>' + esc(ed ? 'Trophy ' + ed[1] : (b.edition_id || '')) + '</td>' +
-        '<td><strong>' + esc(nameOf(left)) + '</strong></td><td>' + res + '</td><td>' + esc(nameOf(right)) + '</td>' +
-        '<td style="font-size:13px;">' + esc([b.discipline, b.sexe, b.categorie_poids].filter(Boolean).join(' · ')) + '</td>' +
-        '<td><div style="display:flex;gap:6px;flex-wrap:wrap;"><button type="button" class="btn btn-outline btn-sm" data-bout-edit="' + esc(b.id) + '">Corriger</button>' +
-        '<button type="button" class="btn btn-danger btn-sm" data-bout-del="' + esc(b.id) + '">Supprimer</button></div></td></tr>';
+    if (start === null) return rows;
+    return rows.filter(function (row) { return row.id >= start; });
+  }
+
+  async function loadGalaMatches() {
+    var out = [];
+    for (var i = 0; i < GALAS.length; i++) {
+      var ed = GALAS[i].id;
+      try {
+        var q = await supabaseClient.from('matches')
+          .select('id,edition,type,sort_order,winner,discipline,sexe,categoriePoids,fighter1,fighter2,match_number')
+          .eq('edition', ed)
+          .is('deleted_at', null);
+        if (q.error) {
+          q = await supabaseClient.from('matches')
+            .select('id,edition,type,sort_order,winner,discipline,sexe,categoriePoids,fighter1,fighter2,match_number')
+            .eq('edition', ed);
+        }
+        var rows = (q.data || []).filter(function (row) { return !row.deleted_at; });
+        out = out.concat(latestGeneration(rows));
+      } catch (e) { /* ce gala reste vide, les autres s'affichent */ }
+    }
+    return out;
+  }
+
+  function cornerName(f) {
+    if (!f) return '';
+    return ((f.prenom || '') + ' ' + (f.nom || '')).trim();
+  }
+
+  function pairKey(a, b) {
+    return [normName(a), normName(b)].sort().join('|');
+  }
+
+  function boutMatchesFilters(poids, names) {
+    if (trPoids && poids !== trPoids) return false;
+    if (trName) {
+      var blob = normName(names);
+      if (blob.indexOf(normName(trName)) === -1) return false;
+    }
+    return true;
+  }
+
+  function resultRow(b) {
+    var aWin = b.result !== 'b_win';
+    var left = aWin ? b.fighter_a : b.fighter_b;
+    var right = aWin ? b.fighter_b : b.fighter_a;
+    var res = b.result === 'draw' || b.result === 'nc'
+      ? '<span class="badge">' + RES_LABEL[b.result] + '</span>'
+      : '<span class="badge badge-success">V · ' + esc(METHOD_LABEL[b.method] || b.method || '') + (b.round ? ' R' + b.round : '') + '</span>';
+    return '<tr><td>' + esc(b.bout_date || '') + '</td>' +
+      '<td><strong>' + esc(nameOf(left)) + '</strong></td><td>' + res + '</td><td>' + esc(nameOf(right)) + '</td>' +
+      '<td style="font-size:13px;">' + esc([b.discipline, b.sexe, b.categorie_poids].filter(Boolean).join(' · ')) + '</td>' +
+      '<td><div style="display:flex;gap:6px;flex-wrap:wrap;"><button type="button" class="btn btn-outline btn-sm" data-bout-edit="' + esc(b.id) + '">Corriger</button>' +
+      '<button type="button" class="btn btn-danger btn-sm" data-bout-del="' + esc(b.id) + '">Supprimer</button></div></td></tr>';
+  }
+
+  function pickFighter(select, fighter) {
+    if (!select || !fighter) return;
+    var want = normName(cornerName(fighter));
+    if (!want) return;
+    var opt = Array.prototype.find.call(select.options, function (o) {
+      return normName(o.textContent).indexOf(want) >= 0;
+    });
+    if (opt) select.value = opt.value;
+  }
+
+  function openResultFromMatch(matchId) {
+    var m = (window.__trMatches || []).find(function (x) { return String(x.id) === String(matchId); });
+    if (!m) return;
+    resetBoutForm();
+    var gala = GALAS.find(function (g) { return g.id === (m.edition || 't20'); }) || GALAS[0];
+    document.getElementById('trEdition').value = gala.id;
+    document.getElementById('trMatchId').value = String(m.id);
+    if (gala.date) document.getElementById('trBoutDate').value = gala.date;
+    if (m.discipline) document.getElementById('trDiscipline').value = m.discipline;
+    if (m.sexe) document.getElementById('trSexe').value = m.sexe;
+    if (m.categoriePoids) document.getElementById('trPoids').value = m.categoriePoids;
+    pickFighter(document.getElementById('trFighterA'), m.fighter1);
+    pickFighter(document.getElementById('trFighterB'), m.fighter2);
+    trGala = gala.id;
+    renderBouts();
+    document.getElementById('trBoutForm').scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }
+
+  function renderBouts() {
+    var host = document.getElementById('trGalaSections');
+    if (!host) return;
+    document.querySelectorAll('[data-tr-gala]').forEach(function (btn) {
+      btn.classList.toggle('is-active', (btn.getAttribute('data-tr-gala') || '') === trGala);
+    });
+    var savedKeys = {};
+    (window.__trBouts || []).forEach(function (b) {
+      var ed = b.edition_id || '';
+      savedKeys[ed + '|' + pairKey(nameOf(b.fighter_a), nameOf(b.fighter_b))] = true;
+      if (b.source_match_id) savedKeys[ed + '#m' + b.source_match_id] = true;
+    });
+    host.innerHTML = GALAS.filter(function (g) { return !trGala || g.id === trGala; }).map(function (g) {
+      var bouts = (window.__trBouts || []).filter(function (b) {
+        return (b.edition_id || '') === g.id && boutMatchesFilters(b.categorie_poids, nameOf(b.fighter_a) + ' ' + nameOf(b.fighter_b));
+      }).sort(function (a, b) {
+        return String(b.bout_date || '').localeCompare(String(a.bout_date || ''));
+      });
+      var card = (window.__trMatches || []).filter(function (m) {
+        if ((m.edition || '') !== g.id || m.type !== 'pair' || !m.fighter1 || !m.fighter2) return false;
+        if (savedKeys[g.id + '#m' + m.id]) return false;
+        if (savedKeys[g.id + '|' + pairKey(cornerName(m.fighter1), cornerName(m.fighter2))]) return false;
+        var poids = m.categoriePoids || (m.fighter1 && m.fighter1.categoriePoids) || '';
+        return boutMatchesFilters(poids, cornerName(m.fighter1) + ' ' + cornerName(m.fighter2));
+      });
+      var resultTable = bouts.length
+        ? '<div class="table-wrapper"><table class="data-table"><thead><tr><th>Date</th><th>Vainqueur / A</th><th>Résultat</th><th>Perdant / B</th><th>Catégorie</th><th>Actions</th></tr></thead><tbody>' +
+          bouts.map(resultRow).join('') + '</tbody></table></div>'
+        : '<p style="color:var(--text-dim);font-size:14px;">Aucun résultat saisi pour ce gala.</p>';
+      var cardHtml = card.length
+        ? card.map(function (m) {
+          var poids = m.categoriePoids || (m.fighter1 && m.fighter1.categoriePoids) || '';
+          var meta = [m.discipline, m.sexe, poids].filter(Boolean).join(' · ');
+          var num = m.match_number != null ? 'Combat ' + m.match_number + ' · ' : '';
+          return '<div class="tr-card-fight"><div><strong>' + esc(cornerName(m.fighter1)) + '</strong> contre <strong>' + esc(cornerName(m.fighter2)) + '</strong>' +
+            '<div style="font-size:13px;color:var(--text-dim);margin-top:4px;">' + esc(num + meta) + '</div></div>' +
+            '<button type="button" class="btn btn-outline btn-sm" data-match-result="' + esc(m.id) + '">Saisir le résultat</button></div>';
+        }).join('')
+        : '<p style="color:var(--text-dim);font-size:14px;">Aucun combat en attente de résultat.</p>';
+      var empty = !bouts.length && !card.length;
+      return '<section class="tr-gala" id="tr-gala-' + g.id + '">' +
+        '<h3>' + esc(g.label) + '</h3>' +
+        (empty && (trPoids || trName)
+          ? '<p style="color:var(--text-dim);">Rien pour ce filtre.</p>'
+          : '<h4>Résultats enregistrés</h4>' + resultTable + '<h4>Carte du gala, pas encore saisie</h4>' + cardHtml) +
+        '</section>';
     }).join('');
   }
 
@@ -530,7 +659,31 @@
         }
       });
 
-      document.getElementById('trBoutsBody').addEventListener('click', async function (e) {
+      var editionSelect = document.getElementById('trEdition');
+      if (editionSelect) {
+        editionSelect.addEventListener('change', function () {
+          trGala = editionSelect.value || '';
+          renderBouts();
+        });
+      }
+      var galaFilter = document.getElementById('trGalaFilter');
+      if (galaFilter) {
+        galaFilter.addEventListener('click', function (e) {
+          var btn = e.target.closest('[data-tr-gala]');
+          if (!btn) return;
+          trGala = btn.getAttribute('data-tr-gala') || '';
+          renderBouts();
+        });
+      }
+      var poidsFilter = document.getElementById('trFilterPoids');
+      if (poidsFilter) poidsFilter.addEventListener('change', function () { trPoids = poidsFilter.value; renderBouts(); });
+      var nameFilter = document.getElementById('trFilterName');
+      if (nameFilter) nameFilter.addEventListener('input', function () { trName = nameFilter.value.trim(); renderBouts(); });
+
+      var sections = document.getElementById('trGalaSections');
+      if (sections) sections.addEventListener('click', async function (e) {
+        var fromMatch = e.target.closest('[data-match-result]');
+        if (fromMatch) { openResultFromMatch(fromMatch.getAttribute('data-match-result')); return; }
         var ed = e.target.closest('[data-bout-edit]');
         if (ed) { editBout(ed.getAttribute('data-bout-edit')); return; }
         var del = e.target.closest('[data-bout-del]');

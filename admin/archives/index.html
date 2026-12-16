@@ -15,7 +15,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="/admin.css?v=13">
+    <link rel="stylesheet" href="/admin.css?v=14">
     <link rel="stylesheet" href="/poster.css?v=8">
 </head>
 <body>
@@ -399,7 +399,7 @@
             </div>
             <div class="card" style="margin-bottom:16px;padding:16px;">
                 <h3 id="trBoutTitle">2. Résultat officiel</h3>
-                <p style="font-size:13px;color:var(--text-dim);">Chaque résultat met à jour tout TrophyRec : classements, P4P, champions, résultats, clubs. Discipline, tableau et poids se remplissent depuis la fiche du combattant A, à vérifier.</p>
+                <p style="font-size:13px;color:var(--text-dim);">Chaque résultat met à jour tout TrophyRec : classements, P4P, champions, résultats, clubs. Le gala du formulaire sert à enregistrer. En dessous, chaque gala a sa liste.</p>
                 <form id="trBoutForm" style="display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));max-width:900px;align-items:end;">
                     <input type="hidden" id="trBoutId">
                     <label style="grid-column:1/-1;">Chercher une fiche
@@ -466,9 +466,32 @@
                         <button type="button" class="btn btn-ghost" id="trBoutCancel" hidden>Annuler la modification</button>
                     </div>
                 </form>
-                <div class="table-wrapper" style="margin-top:16px;">
-                    <table class="data-table"><thead><tr><th>Date</th><th>Gala</th><th>Vainqueur / A</th><th>Résultat</th><th>Perdant / B</th><th>Catégorie</th><th>Actions</th></tr></thead>
-                    <tbody id="trBoutsBody"></tbody></table>
+                <div id="trResults" style="margin-top:20px;">
+                    <h3>Résultats par gala</h3>
+                    <div class="tr-gala-filter" id="trGalaFilter" role="group" aria-label="Filtrer par gala">
+                        <button type="button" class="match-filter-btn" data-tr-gala="">Tous</button>
+                        <button type="button" class="match-filter-btn is-active" data-tr-gala="t20">Trophy 20</button>
+                        <button type="button" class="match-filter-btn" data-tr-gala="t19">Trophy 19</button>
+                        <button type="button" class="match-filter-btn" data-tr-gala="t18">Trophy 18</button>
+                    </div>
+                    <div class="filters-bar" style="display:flex;flex-wrap:wrap;gap:8px;align-items:end;margin:8px 0 4px;">
+                        <label>Catégorie
+                            <select id="trFilterPoids" class="form-select">
+                                <option value="">Toutes</option>
+                                <option value="-60kg">-60kg</option>
+                                <option value="-64kg">-64kg</option>
+                                <option value="-69kg">-69kg</option>
+                                <option value="-75kg">-75kg</option>
+                                <option value="-81kg">-81kg</option>
+                                <option value="-91kg">-91kg</option>
+                                <option value="+91kg">+91kg</option>
+                            </select>
+                        </label>
+                        <label>Nom
+                            <input id="trFilterName" class="form-input" type="search" placeholder="Un combattant" autocomplete="off">
+                        </label>
+                    </div>
+                    <div id="trGalaSections"></div>
                 </div>
             </div>
             <div class="card" style="padding:16px;">
@@ -1212,7 +1235,7 @@ create policy "Accès public total" on match_metadata
     <script src="/poster.js?v=11"></script>
     <script src="/trophyrec.js"></script>
     <script src="/admin.js?v=32"></script>
-    <script src="/admin-trophyrec.js?v=12"></script>
+    <script src="/admin-trophyrec.js?v=13"></script>
     <script src="/admin-t19.js?v=10"></script>
 </body>
 </html>
