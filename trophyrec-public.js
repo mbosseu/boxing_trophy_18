@@ -278,7 +278,7 @@
       if (state.sort !== 'points' || state.asc) {
         list.sort(function (x, y) {
           var v;
-          if (state.sort === 'record') v = ((y.w - y.l) - (x.w - x.l)) || (y.w - x.w) || (y.d - x.d);
+          if (state.sort === 'record') v = (y.w - x.w) || (x.l - y.l) || (y.d - x.d);
           else if (state.sort === 'koPct') v = (y.koPct - x.koPct) || ((y.ud || 0) - (x.ud || 0));
           else v = x.rank - y.rank;
           return state.asc ? -v : v;
