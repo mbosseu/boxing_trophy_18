@@ -51,12 +51,7 @@
     return '<span class="tr-tag ' + (method === 'ud' ? 'ko' : 'dec') + '">' + esc(TR.methodShort(method)) + '</span>';
   }
   function sortRows(rows) {
-    return rows.sort(function (x, y) {
-      if (y.points !== x.points) return y.points - x.points;
-      if (y.w !== x.w) return y.w - x.w;
-      if ((y.ud || 0) !== (x.ud || 0)) return (y.ud || 0) - (x.ud || 0);
-      return String(y.lastWinAt || '').localeCompare(String(x.lastWinAt || ''));
-    });
+    return TR.rankRows(rows);
   }
 
   /* ───────── Données ───────── */
@@ -137,7 +132,7 @@
     // Comptes fermes par l'organisation : retires du classement
     Object.keys(boards).forEach(function (k) {
       boards[k] = boards[k].filter(function (r) { return r.fighter.account_status !== 'ferme'; });
-      boards[k].forEach(function (r, i) { r.rank = i + 1; });
+      TR.rankRows(boards[k]);
       if (!boards[k].length) delete boards[k];
     });
     var keys = Object.keys(boards).sort();
@@ -205,9 +200,9 @@
       });
     }
 
-    function formFor(fid, keySet) {
+    function formFor(fid, poolSet) {
       return valid
-        .filter(function (b) { return (b.fighter_a === fid || b.fighter_b === fid) && keySet[TR.divisionKey(b)]; })
+        .filter(function (b) { return (b.fighter_a === fid || b.fighter_b === fid) && poolSet[TR.poolKey(b)]; })
         .sort(function (x, y) { return boutDate(y).localeCompare(boutDate(x)); })
         .slice(0, 5)
         .map(function (b) {
@@ -219,8 +214,8 @@
     }
 
     function buildRows(mk) {
-      var keySet = {};
-      mk.forEach(function (k) { keySet[k] = 1; });
+      var poolSet = {};
+      mk.forEach(function (k) { poolSet[k.split('|').slice(0, 2).join('|')] = 1; });
       var rows;
       if (mk.length === 1) {
         rows = boards[mk[0]].map(function (r) { return Object.assign({}, r); });
@@ -237,11 +232,10 @@
           });
         });
         rows = sortRows(Object.keys(acc).map(function (id) { return acc[id]; }));
-        rows.forEach(function (r, i) { r.rank = i + 1; });
       }
       rows.forEach(function (r) {
         r.koPct = r.w ? Math.round(((r.ud || 0) / r.w) * 100) : 0;
-        r.form = formFor(r.fighter.id, keySet);
+        r.form = formFor(r.fighter.id, poolSet);
         r.gym = gymName(r.fighter);
         r.coach = coachName(r.fighter.coach_id, data.coaches);
       });
@@ -284,7 +278,7 @@
       if (state.sort !== 'points' || state.asc) {
         list.sort(function (x, y) {
           var v;
-          if (state.sort === 'record') v = (y.w - x.w) || (x.l - y.l) || (y.d - x.d);
+          if (state.sort === 'record') v = ((y.w - y.l) - (x.w - x.l)) || (y.w - x.w) || (y.d - x.d);
           else if (state.sort === 'koPct') v = (y.koPct - x.koPct) || ((y.ud || 0) - (x.ud || 0));
           else v = x.rank - y.rank;
           return state.asc ? -v : v;
@@ -429,10 +423,10 @@
     var boards = TR.computeRankings(data.fighters, valid);
     Object.keys(boards).forEach(function (k) {
       boards[k] = boards[k].filter(function (r) { return r.fighter.account_status !== 'ferme'; });
-      boards[k].forEach(function (r, i) { r.rank = i + 1; });
+      TR.rankRows(boards[k]);
     });
 
-    var rec = { w: 0, l: 0, d: 0, ko: 0 }; // ko = victoires par decision unanime // ko = victoires par decision unanime
+    var rec = { w: 0, l: 0, d: 0, ko: 0 }; // ko = victoires par decision unanime
     history.forEach(function (h) {
       if (h.outcome === 'V') { rec.w += 1; if (h.bout.method === 'ud') rec.ko += 1; }
       else if (h.outcome === 'D') rec.l += 1;

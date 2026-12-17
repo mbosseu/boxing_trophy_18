@@ -26,15 +26,11 @@
   // Anciennes saisies encore lisibles
   var LEGACY_METHODS = { decision: 'Décision', ko: 'KO', tko: 'TKO', abandon: 'Abandon', dq: 'Disqualification', forfeit: 'Forfait' };
 
-  // Classement de categorie en echelle (regle du club) :
-  //  - le mieux classe gagne : rien ne bouge ;
-  //  - le moins bien classe gagne : il remonte d'une part de l'ecart (UD 60 %, MD 45 %, SD 30 %)
-  //    et le perdant se place juste en dessous de lui.
-  //    Ex. : le 10e bat le 2e a l'unanimite -> il passe 5e, le perdant 6e.
-  //  - nul : le moins bien classe remonte un peu (20 % de l'ecart), sans passer devant l'autre.
-  // Une cote (base 1000, facon Elo) sert au P4P toutes categories : battre plus fort rapporte plus.
-  var LADDER_SHARE = { ud: 0.6, md: 0.45, sd: 0.3 };
-  var DRAW_SHARE = 0.2;
+  // Classement (regle du club, revue apres le Trophy 20) :
+  //  - un boxeur a un seul classement par discipline et par tableau (H/F),
+  //    dans le poids de son dernier combat ; son bilan compte tous ses combats de la discipline ;
+  //  - ordre : le bilan d'abord (victoires moins defaites), puis la cote ;
+  //  - la cote (base 1000, facon Elo) : battre plus fort rapporte plus, UD > MD > SD, un nul compte moitie.
   var START_RATING = 1000;
   var K = 48;
   var METHOD_WEIGHT = { ud: 1, md: 0.75, sd: 0.5 };
@@ -131,59 +127,70 @@
   }
 
   function emptyRecord() {
-    return { w: 0, l: 0, d: 0, ud: 0, rating: START_RATING, lastWinAt: '' };
+    return { w: 0, l: 0, d: 0, ud: 0, rating: START_RATING, lastWinAt: '', weight: '', lastAt: '' };
   }
 
   function boutTime(b) {
     return String((b && (b.bout_date || b.created_at)) || '') + '|' + String((b && b.created_at) || '');
   }
 
-  function ladderShare(method) {
-    return LADDER_SHARE[method] || LADDER_SHARE.ud;
+  function poolKey(bout) {
+    return [bout.discipline || '', bout.sexe || ''].join('|');
+  }
+
+  function sortName(f) {
+    return String((f && ((f.prenom || '') + ' ' + (f.nom || ''))) || '').toLowerCase();
+  }
+
+  function compareRows(x, y) {
+    var nx = (x.w || 0) - (x.l || 0);
+    var ny = (y.w || 0) - (y.l || 0);
+    if (ny !== nx) return ny - nx;
+    if (Math.round(y.rating) !== Math.round(x.rating)) return y.rating - x.rating;
+    if (y.w !== x.w) return y.w - x.w;
+    if ((y.d || 0) !== (x.d || 0)) return (y.d || 0) - (x.d || 0);
+    if ((y.ud || 0) !== (x.ud || 0)) return (y.ud || 0) - (x.ud || 0);
+    var lw = String(y.lastWinAt || '').localeCompare(String(x.lastWinAt || ''));
+    if (lw) return lw;
+    return sortName(x.fighter).localeCompare(sortName(y.fighter));
+  }
+
+  function sameSpot(x, y) {
+    return x.w === y.w && x.l === y.l && (x.d || 0) === (y.d || 0) && Math.round(x.rating) === Math.round(y.rating) && (x.ud || 0) === (y.ud || 0);
+  }
+
+  // Trie et numerote ; deux boxeurs strictement a egalite partagent la place.
+  function rankRows(rows) {
+    rows.sort(compareRows);
+    rows.forEach(function (r, i) {
+      r.rank = i && sameSpot(r, rows[i - 1]) ? rows[i - 1].rank : i + 1;
+    });
+    return rows;
   }
 
   function computeRankings(fighters, bouts) {
     var byId = {};
     (fighters || []).forEach(function (f) {
-      byId[f.id] = { fighter: f, divisions: {} };
+      byId[f.id] = { fighter: f, pools: {} };
     });
-    var ladders = {}; // division -> ids du 1er au dernier
 
-    function rec(fid, div) {
+    function rec(fid, pool) {
       if (!byId[fid]) return null;
-      if (!byId[fid].divisions[div]) byId[fid].divisions[div] = emptyRecord();
-      return byId[fid].divisions[div];
+      if (!byId[fid].pools[pool]) byId[fid].pools[pool] = emptyRecord();
+      return byId[fid].pools[pool];
     }
 
-    function place(div, fid) {
-      if (!ladders[div]) ladders[div] = [];
-      if (ladders[div].indexOf(fid) < 0) ladders[div].push(fid); // nouveau : entre en bas
-    }
-
-    // Remonte « up » de « positions » places, sans jamais passer devant « limit »
-    function moveUp(div, up, positions, limitId) {
-      var L = ladders[div];
-      var from = L.indexOf(up);
-      var limit = L.indexOf(limitId);
-      var to = Math.max(from - positions, limit);
-      if (to >= from) return;
-      L.splice(from, 1);
-      L.splice(to, 0, up);
-    }
-
-    // L'ordre compte : les combats sont rejoues du plus ancien au plus recent
     var ordered = (bouts || []).filter(function (b) { return b && b.result !== 'nc'; })
       .slice().sort(function (x, y) { return boutTime(x).localeCompare(boutTime(y)); });
 
     ordered.forEach(function (b) {
-      var div = divisionKey(b);
-      var a = rec(b.fighter_a, div);
-      var bb = rec(b.fighter_b, div);
+      var pool = poolKey(b);
+      var a = rec(b.fighter_a, pool);
+      var bb = rec(b.fighter_b, pool);
       if (!a || !bb) return;
-      place(div, b.fighter_a);
-      place(div, b.fighter_b);
-      var L = ladders[div];
       var when = b.bout_date || b.created_at || '';
+      var weight = b.categorie_poids || b.categoriePoids || '';
+      [a, bb].forEach(function (r) { r.weight = weight; r.lastAt = when; });
       var ea = expected(a.rating, bb.rating);
 
       if (b.result === 'draw') {
@@ -192,20 +199,11 @@
         bb.rating -= shift;
         a.d += 1;
         bb.d += 1;
-        var lowD = L.indexOf(b.fighter_a) > L.indexOf(b.fighter_b) ? b.fighter_a : b.fighter_b;
-        var highD = lowD === b.fighter_a ? b.fighter_b : b.fighter_a;
-        var gapD = L.indexOf(lowD) - L.indexOf(highD);
-        var stepD = Math.floor(gapD * DRAW_SHARE);
-        if (stepD > 0) {
-          var targetD = L[L.indexOf(highD) + 1];
-          moveUp(div, lowD, stepD, targetD);
-        }
         return;
       }
+      if (b.result !== 'a_win' && b.result !== 'b_win') return;
 
       var aWon = b.result === 'a_win';
-      var winId = aWon ? b.fighter_a : b.fighter_b;
-      var loseId = aWon ? b.fighter_b : b.fighter_a;
       var winner = aWon ? a : bb;
       var loser = aWon ? bb : a;
       var ew = aWon ? ea : 1 - ea;
@@ -216,27 +214,18 @@
       loser.l += 1;
       if (b.method === 'ud') winner.ud += 1;
       if (when && (!winner.lastWinAt || when > winner.lastWinAt)) winner.lastWinAt = when;
-
-      var wi = L.indexOf(winId);
-      var li = L.indexOf(loseId);
-      if (wi > li) {
-        // Le moins bien classe gagne : il remonte d'une part de l'ecart (jamais au-dessus du perdant)
-        // et le perdant se place juste en dessous de lui.
-        var step = Math.max(1, Math.round((wi - li) * ladderShare(b.method)));
-        var target = Math.max(wi - step, li);
-        var rest = L.filter(function (id) { return id !== winId && id !== loseId; });
-        rest.splice(target, 0, winId, loseId);
-        ladders[div] = rest;
-      }
     });
 
     var boards = {};
-    Object.keys(ladders).forEach(function (div) {
-      boards[div] = ladders[div].map(function (fid, i) {
-        var r = byId[fid].divisions[div];
-        return {
-          fighter: byId[fid].fighter,
-          rank: i + 1,
+    Object.keys(byId).forEach(function (fid) {
+      var entry = byId[fid];
+      Object.keys(entry.pools).forEach(function (pool) {
+        var r = entry.pools[pool];
+        var div = pool + '|' + r.weight;
+        if (!boards[div]) boards[div] = [];
+        boards[div].push({
+          fighter: entry.fighter,
+          rank: 0,
           w: r.w,
           l: r.l,
           d: r.d,
@@ -246,17 +235,11 @@
           points: Math.round(r.rating),
           lastWinAt: r.lastWinAt,
           record: r.w + '-' + r.l + '-' + r.d
-        };
+        });
       });
     });
+    Object.keys(boards).forEach(function (div) { rankRows(boards[div]); });
     return boards;
-  }
-
-  function compareRows(x, y) {
-    if (y.rating !== x.rating) return y.rating - x.rating;
-    if (y.w !== x.w) return y.w - x.w;
-    if (y.ud !== x.ud) return y.ud - x.ud;
-    return String(y.lastWinAt || '').localeCompare(String(x.lastWinAt || ''));
   }
 
   function fighterBouts(fighterId, bouts, fighters) {
@@ -301,6 +284,8 @@
     methodShort: methodShort,
     methodWeight: methodWeight,
     compareRows: compareRows,
+    rankRows: rankRows,
+    poolKey: poolKey,
     START_RATING: START_RATING,
     stanceLabel: stanceLabel,
     divisionKey: divisionKey,

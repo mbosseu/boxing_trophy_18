@@ -44,7 +44,7 @@
     var boards = TR.computeRankings(fighters, bouts);
     Object.keys(boards).forEach(function (k) {
       boards[k] = boards[k].filter(function (r) { return r.fighter.account_status !== 'ferme'; });
-      boards[k].forEach(function (r, i) { r.rank = i + 1; });
+      TR.rankRows(boards[k]);
       if (!boards[k].length) delete boards[k];
     });
     return boards;
@@ -65,7 +65,6 @@
       });
     });
     var rows = P.sortRows(Object.keys(acc).map(function (id) { return acc[id]; }));
-    rows.forEach(function (r, i) { r.rank = i + 1; });
     return rows;
   }
 
@@ -139,19 +138,29 @@
   }
 
   /* ───────── Accueil ───────── */
+  // Pas de couronne sans victoire ; plusieurs n°1 a egalite parfaite sont co-leaders.
+  function champOf(k) {
+    var c = S.boards[k][0];
+    return c && c.w > 0 ? c : null;
+  }
+  function tiedFirst(k) {
+    return S.boards[k].filter(function (r) { return r.rank === 1; }).length;
+  }
+
   function renderChamps() {
     var el = $('rxChamps');
     if (!S.keys.length) { el.innerHTML = empty('Les premiers champions seront couronnés le 12 décembre au Boxing Center de Portet-sur-Garonne.'); return; }
     var html = '';
     SEXES.forEach(function (s) {
-      var keys = S.keys.filter(bySex(s[0]));
+      var keys = S.keys.filter(bySex(s[0])).filter(champOf);
       if (!keys.length) return;
       html += '<p class="rx-sex">' + s[1] + '</p><ul class="rx-champs">' + keys.map(function (k) {
-        var c = S.boards[k][0];
+        var c = champOf(k);
         var p = k.split('|');
+        var tie = tiedFirst(k);
         return '<li><a href="' + link(c.fighter) + '">' + photo(c.fighter, 'gold') +
           '<span><span class="rx-cdiv">' + esc(wkg(p[2])) + ' <em>' + esc(discShort(p[0])) + '</em></span>' +
-          '<span class="rx-cn">' + esc(nm(c.fighter)) + clubTag(c.fighter) + '</span></span></a></li>';
+          '<span class="rx-cn">' + esc(nm(c.fighter)) + (tie > 1 ? ' <small>+' + (tie - 1) + ' à égalité</small>' : '') + clubTag(c.fighter) + '</span></span></a></li>';
       }).join('') + '</ul>';
     });
     el.innerHTML = html;
@@ -295,9 +304,15 @@
     var el = $('rxChampsFull');
     if (!S.keys.length) { el.innerHTML = empty('Les premiers champions seront couronnés le 12 décembre au Boxing Center de Portet-sur-Garonne.'); return; }
     el.innerHTML = S.keys.map(function (k) {
-      var b = S.boards[k], c = b[0], f = c.fighter, p = k.split('|');
+      var b = S.boards[k], c = champOf(k), p = k.split('|');
       var q = new URLSearchParams({ discipline: p[0], sexe: p[1], poids: p[2] }).toString();
-      return '<section class="rx-box"><p class="rx-cap2"><span>' + esc(p[1]) + ' · ' + esc(wkg(p[2])) + ' · ' + esc(discShort(p[0])) + '</span>' + CROWN + '</p>' +
+      var head = '<section class="rx-box"><p class="rx-cap2"><span>' + esc(p[1]) + ' · ' + esc(wkg(p[2])) + ' · ' + esc(discShort(p[0])) + (c && tiedFirst(k) > 1 ? ' · n°1 à égalité' : '') + '</span>' + (c ? CROWN : '') + '</p>';
+      if (!c) {
+        return head + '<p class="tr-note" style="margin-top:12px">Titre vacant : personne n\'a encore gagné dans cette catégorie.</p>' +
+          '<a class="rx-more" href="?' + esc(q) + '#classements">Classement complet</a></section>';
+      }
+      var f = c.fighter;
+      return head +
         '<a class="rx-ctop" href="' + link(f) + '">' + photo(f, 'gold') + '<span><b>' + esc(nm(f)) + '</b>' + clubTag(f) + '<br>' + P.recHtml(c.w, c.l, c.d) + '</span></a>' +
         (b.length > 1 ? '<ol class="rx-contenders">' + b.slice(1, 4).map(function (r) {
           return '<li><span>#' + r.rank + '</span><a href="' + link(r.fighter) + '">' + esc(nm(r.fighter)) + '</a>' + P.recHtml(r.w, r.l, r.d) + '</li>';
