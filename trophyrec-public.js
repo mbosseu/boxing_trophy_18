@@ -91,7 +91,8 @@
     var res = await Promise.all([
       supabaseClient.from('trophyrec_fighters').select(cols + ',account_status').is('deleted_at', null),
       supabaseClient.from('trophyrec_bouts').select('*').is('deleted_at', null),
-      supabaseClient.from('trophyrec_coaches').select('id,name,gym_id,active')
+      supabaseClient.from('trophyrec_coaches').select('id,name,gym_id,active'),
+      supabaseClient.from('trophyrec_rank_overrides').select('fighter_id,discipline,sexe,categorie_poids,position')
     ]);
     // Colonne account_status absente tant que le SQL n'est pas passe : on relit sans elle
     // Colonnes absentes tant que les SQL ne sont pas passes (deleted_at, account_status) : on relit sans elles
@@ -99,8 +100,10 @@
     if (res[0].error) res[0] = await supabaseClient.from('trophyrec_fighters').select(cols);
     if (res[1].error) res[1] = await supabaseClient.from('trophyrec_bouts').select('*');
     if (res[0].error) res[0] = await supabaseClient.from('trophyrec_fighters').select(cols);
-    res.forEach(function (r) { if (r.error) throw r.error; });
-    return { fighters: res[0].data || [], bouts: res[1].data || [], coaches: res[2].data || [] };
+    // Places imposees : table absente tant que schema-trophyrec-classement.sql n'est pas passe
+    var overrides = res[3].error ? [] : (res[3].data || []);
+    res.slice(0, 3).forEach(function (r) { if (r.error) throw r.error; });
+    return { fighters: res[0].data || [], bouts: res[1].data || [], coaches: res[2].data || [], overrides: overrides };
   }
 
   /* ───────── Classement ───────── */
@@ -128,7 +131,7 @@
     var byId = {};
     data.fighters.forEach(function (f) { byId[f.id] = f; });
     var valid = data.bouts.filter(function (b) { return byId[b.fighter_a] && byId[b.fighter_b]; });
-    var boards = TR.computeRankings(data.fighters, valid);
+    var boards = TR.computeRankings(data.fighters, valid, data.overrides);
     // Comptes fermes par l'organisation : retires du classement
     Object.keys(boards).forEach(function (k) {
       boards[k] = boards[k].filter(function (r) { return r.fighter.account_status !== 'ferme'; });
@@ -227,7 +230,7 @@
             if (!acc[id]) acc[id] = { fighter: r.fighter, w: 0, l: 0, d: 0, ud: 0, ko: 0, points: 0, rating: 0, lastWinAt: '' };
             var a = acc[id];
             a.w += r.w; a.l += r.l; a.d += r.d; a.ud += r.ud || 0; a.ko = a.ud;
-            if (r.rating > a.rating) { a.rating = r.rating; a.points = r.points; }
+            a.points += r.points || 0; a.rating = a.points;
             if (String(r.lastWinAt) > String(a.lastWinAt)) a.lastWinAt = r.lastWinAt;
           });
         });
@@ -261,7 +264,7 @@
             '<span class="tr-pod-name">' + esc(TR.displayName(f)) + '</span>' +
             '<span class="tr-pod-gym">' + esc(r.gym || 'Club non renseigné') + '</span>' +
             '<span class="tr-pod-rec">' + recHtml(r.w, r.l, r.d) + '</span>' +
-            '<span class="tr-pod-pts">' + (r.ud ? r.ud + ' décision' + (r.ud > 1 ? 's' : '') + ' unanime' + (r.ud > 1 ? 's' : '') : 'Cote ' + r.points) + '</span></a>';
+            '<span class="tr-pod-pts">' + (r.ud ? r.ud + ' décision' + (r.ud > 1 ? 's' : '') + ' unanime' + (r.ud > 1 ? 's' : '') : r.points + ' pts') + '</span></a>';
         }).join('');
         pod.hidden = false;
       } else {
@@ -420,7 +423,7 @@
     var valid = data.bouts.filter(function (b) { return byId[b.fighter_a] && byId[b.fighter_b]; });
     var history = TR.fighterBouts(f.id, valid, data.fighters)
       .sort(function (x, y) { return boutDate(y.bout).localeCompare(boutDate(x.bout)); });
-    var boards = TR.computeRankings(data.fighters, valid);
+    var boards = TR.computeRankings(data.fighters, valid, data.overrides);
     Object.keys(boards).forEach(function (k) {
       boards[k] = boards[k].filter(function (r) { return r.fighter.account_status !== 'ferme'; });
       TR.rankRows(boards[k]);
@@ -436,7 +439,7 @@
     var divs = [];
     Object.keys(boards).forEach(function (k) {
       var row = boards[k].find(function (r) { return r.fighter.id === f.id; });
-      if (row) { points = Math.max(points, row.points); divs.push({ key: k, rank: row.rank, size: boards[k].length, row: row }); }
+      if (row) { points += row.points || 0; divs.push({ key: k, rank: row.rank, size: boards[k].length, row: row }); }
     });
     divs.sort(function (x, y) { return x.rank - y.rank; });
 
@@ -487,7 +490,7 @@
       '</section>';
 
     html += '<div class="tr-kpis tr-in d1">' +
-      '<div class="tr-stat"><b>' + points + '</b><span>Cote TrophyRec</span></div>' +
+      '<div class="tr-stat"><b>' + points + '</b><span>Points TrophyRec</span></div>' +
       '<div class="tr-stat"><b>' + rec.ko + (rec.w ? ' <small style="font-size:.5em;color:var(--g-muted)">' + Math.round(rec.ko / rec.w * 100) + '%</small>' : '') + '</b><span>Décisions unanimes</span></div>' +
       '<div class="tr-stat"><b>' + counted.length + '</b><span>Combats officiels</span></div>' +
       '<div class="tr-stat"><b>' + esc(streak || '—') + '</b><span>Série en cours</span></div>' +
@@ -516,7 +519,7 @@
             '<td>' + (o.slug ? '<a class="tr-who" href="/boxeur/' + encodeURIComponent(o.slug) + '">' : '<span class="tr-who">') + avatar(o, 'alt') +
             '<span><b>' + esc(TR.displayName(o)) + '</b><small>' + recHtml(or.w, or.l, or.d) + '</small></span>' + (o.slug ? '</a>' : '</span>') + '</td>' +
             '<td class="tr-dim">' + esc(meth) + (h.bout.round ? ' · R' + h.bout.round : '') + '</td>' +
-            '<td class="hide-m tr-dim">' + esc(h.division) + '</td>' +
+            '<td class="hide-m tr-dim">' + esc(h.division) + (h.level ? '<br><small style="color:var(--g-muted)">' + esc(h.level) + '</small>' : '') + '</td>' +
             '<td class="hide-m tr-dim">' + esc(editionLabel(h.bout.edition_id)) + '<br><small style="color:var(--g-muted)">' + esc(fmtDate(boutDate(h.bout))) + '</small></td></tr>';
         }).join('') + '</tbody></table></div>';
     }

@@ -2,115 +2,112 @@ const assert = require('assert');
 const TR = require('../trophyrec.js');
 
 const key = 'Boxe Anglaise|Homme|-69kg';
+const D = 'Débutant';
+const I = 'Intermédiaire';
 let day = 0;
-function bout(a, b, result, method, poids, discipline) {
+function bout(a, b, result, method, opts) {
+  const o = opts || {};
   day += 1;
   return {
     fighter_a: a,
     fighter_b: b,
     result: result,
     method: method,
-    discipline: discipline || 'Boxe Anglaise',
+    discipline: o.discipline || 'Boxe Anglaise',
     sexe: 'Homme',
-    categorie_poids: poids || '-69kg',
+    categorie_poids: o.poids || '-69kg',
+    niveau_a: o.level || D,
+    niveau_b: o.level || D,
     bout_date: '2026-01-' + String(day).padStart(2, '0')
   };
 }
+const ids = (n) => Array.from({ length: n }, (_, i) => ({ id: 'f' + i, prenom: 'F' + i }));
 const rank = (rows, id) => rows.find((r) => r.fighter.id === id).rank;
 const row = (rows, id) => rows.find((r) => r.fighter.id === id);
 
 assert.strictEqual(TR.slugify('Jean Dupont'), 'jean-dupont');
 assert.strictEqual(TR.methodShort('md'), 'MD');
-assert.ok(TR.winPoints('ud') > TR.winPoints('md') && TR.winPoints('md') > TR.winPoints('sd'), 'UD > MD > SD');
+assert.strictEqual(TR.normLevel('intermediaire'), I);
+assert.strictEqual(TR.normLevel('Débutant'), D);
+assert.ok(TR.winPoints('ud', D) > TR.winPoints('md', D) && TR.winPoints('md', D) > TR.winPoints('sd', D), 'UD > MD > SD');
 
-// 1. Bilan et cote
-let fighters = [{ id: 'a', prenom: 'Ada' }, { id: 'b', prenom: 'Ben' }, { id: 'c', prenom: 'Cam' }];
-let boards = TR.computeRankings(fighters, [bout('a', 'b', 'a_win', 'ud'), bout('a', 'c', 'draw', null)]);
-assert.strictEqual(boards[key][0].fighter.id, 'a');
-assert.strictEqual(boards[key][0].record, '1-0-1');
-assert.ok(boards[key][0].points > TR.START_RATING);
-
-// 2. Unanime rapporte plus que majoritaire, plus que partagee
-function gain(method) {
-  const r = TR.computeRankings([{ id: 'x' }, { id: 'y' }], [bout('x', 'y', 'a_win', method)]);
-  return row(r[key], 'x').rating - TR.START_RATING;
-}
-assert.ok(gain('ud') > gain('md') && gain('md') > gain('sd'), 'UD > MD > SD en points gagnes');
-
-// 3. Echelle du club
-fighters = [];
-for (let i = 1; i <= 10; i++) fighters.push({ id: 'f' + i, prenom: 'F' + i });
+// 1. Un nul en intermediaire passe devant une victoire en debutant (meme avec bonus)
 day = 0;
-const history = [];
-for (let i = 1; i <= 10; i++) {
-  for (let j = i + 1; j <= 10; j++) history.push(bout('f' + i, 'f' + j, 'a_win', 'ud'));
-}
-const before = TR.computeRankings(fighters, history)[key];
-assert.strictEqual(before[1].fighter.id, 'f2', 'f2 est 2e avant le combat');
-assert.strictEqual(before[9].fighter.id, 'f10', 'f10 est 10e avant le combat');
+let boards = TR.computeRankings(ids(6), [
+  bout('f0', 'f1', 'a_win', 'ud'),                 // f0 : victoire debutant
+  bout('f2', 'f3', 'draw', null, { level: I }),    // f2 et f3 : nul intermediaire
+  bout('f5', 'f4', 'a_win', 'ud'),
+  bout('f4', 'f5', 'a_win', 'ud')                  // f4 bat un mieux classe : bonus
+]);
+let b = boards[key];
+assert.ok(rank(b, 'f2') < rank(b, 'f0'), 'nul intermediaire devant victoire debutant');
+assert.ok(row(b, 'f2').points > row(b, 'f4').points - TR.winPoints('ud', D), 'un nul inter vaut plus que la meilleure victoire debutant');
+assert.ok(TR.drawPoints(I) > TR.winPoints('ud', D) * 1.2, 'nul inter > victoire debutant avec bonus');
 
-// Le 10e bat le 2e : il monte, mais ne prend pas la 2e place.
-const afterUD = TR.computeRankings(fighters, history.concat([bout('f10', 'f2', 'a_win', 'ud')]))[key];
-assert.strictEqual(rank(afterUD, 'f10'), 5, 'le 10e passe 5e');
-assert.strictEqual(rank(afterUD, 'f2'), 6, 'le 2e descend juste en dessous, 6e');
+// 2. Battre un mieux classe rapporte plus
+day = 0;
+const strong = TR.computeRankings(ids(4), [bout('f1', 'f2', 'a_win', 'ud'), bout('f0', 'f1', 'a_win', 'ud')])[key];
+day = 0;
+const weak = TR.computeRankings(ids(4), [bout('f1', 'f2', 'a_win', 'ud'), bout('f0', 'f3', 'a_win', 'ud')])[key];
+assert.ok(row(strong, 'f0').points > row(weak, 'f0').points, 'battre un mieux classe vaut plus');
 
-const afterMD = TR.computeRankings(fighters, history.concat([bout('f10', 'f2', 'a_win', 'md')]))[key];
-assert.ok(rank(afterMD, 'f10') > rank(afterUD, 'f10'), 'MD fait moins monter que UD');
-const afterSD = TR.computeRankings(fighters, history.concat([bout('f10', 'f2', 'a_win', 'sd')]))[key];
-assert.ok(rank(afterSD, 'f10') > rank(afterMD, 'f10'), 'SD fait moins monter que MD');
-
-// Le mieux classe gagne : rien ne bouge
-const favourite = TR.computeRankings(fighters, history.concat([bout('f2', 'f3', 'a_win', 'ud')]))[key];
-assert.strictEqual(rank(favourite, 'f2'), 2);
-assert.strictEqual(rank(favourite, 'f3'), 3);
-
-// Le 3e bat le 2e : il prend sa place
-const swap = TR.computeRankings(fighters, history.concat([bout('f3', 'f2', 'a_win', 'ud')]))[key];
-assert.strictEqual(rank(swap, 'f3'), 2);
-assert.strictEqual(rank(swap, 'f2'), 3);
-
-// Battre le 2e rapporte plus que battre le 9e
-const vsNinth = TR.computeRankings(fighters, history.concat([bout('f10', 'f9', 'a_win', 'ud')]))[key];
-assert.ok(row(afterUD, 'f10').rating > row(vsNinth, 'f10').rating, 'battre le 2e vaut plus que battre le 9e');
-
-// L'ordre de l'echelle survit au retrait d'un compte ferme
-const kept = before.filter((r) => r.fighter.id !== 'f1');
-TR.rankRows(kept);
-assert.strictEqual(kept[0].fighter.id, 'f2');
-assert.strictEqual(kept[0].rank, 1);
+// 3. Le bilan suit : 0-2 derriere 0-1, 0-0-1 devant 0-1
+day = 0;
+boards = TR.computeRankings(ids(6), [
+  bout('f0', 'f1', 'a_win', 'ud'),
+  bout('f2', 'f1', 'a_win', 'ud'),
+  bout('f3', 'f4', 'draw', null),
+  bout('f5', 'f3', 'b_win', 'sd')
+]);
+b = boards[key];
+assert.strictEqual(rank(b, 'f1'), b.length, 'le 0-2 est dernier');
+assert.ok(rank(b, 'f4') < rank(b, 'f5'), '0-0-1 devant 0-1');
 
 // 4. Un seul classement par discipline, dans le poids du dernier combat, bilan complet
 day = 0;
-fighters = ['sasha', 'hugo', 'martin'].map((id) => ({ id: id, prenom: id }));
-boards = TR.computeRankings(fighters, [
-  bout('hugo', 'sasha', 'draw', null, '-69kg'),
-  bout('sasha', 'martin', 'a_win', 'sd', '-64kg')
-]);
-const in64 = boards['Boxe Anglaise|Homme|-64kg'];
-assert.ok(row(in64, 'sasha'), 'Sasha classe en -64');
-assert.ok(!boards[key].find((r) => r.fighter.id === 'sasha'), 'Sasha plus classe en -69');
-assert.strictEqual(row(in64, 'sasha').record, '1-0-1', 'bilan complet, tous poids');
+const people = ['sasha', 'hugo', 'martin'].map((id) => ({ id: id, prenom: id }));
+const sashaBouts = [bout('hugo', 'sasha', 'draw', null, { poids: '-69kg' }), bout('sasha', 'martin', 'a_win', 'sd', { poids: '-64kg' })];
+boards = TR.computeRankings(people, sashaBouts);
+assert.ok(row(boards['Boxe Anglaise|Homme|-64kg'], 'sasha'));
+assert.ok(!boards[key].find((r) => r.fighter.id === 'sasha'));
+assert.strictEqual(row(boards['Boxe Anglaise|Homme|-64kg'], 'sasha').record, '1-0-1');
 
-// 5. Les disciplines restent separees
+// 5. L'admin impose la categorie : Sasha revient en -69 avec tout son bilan
+boards = TR.computeRankings(people, sashaBouts, [{ fighter_id: 'sasha', discipline: 'Boxe Anglaise', sexe: 'Homme', categorie_poids: '-69kg' }]);
+assert.strictEqual(row(boards[key], 'sasha').record, '1-0-1');
+assert.strictEqual(rank(boards[key], 'sasha'), 1, 'Sasha 1-0-1 devant Hugo 0-0-1');
+assert.ok(!boards['Boxe Anglaise|Homme|-64kg'].find((r) => r.fighter.id === 'sasha'));
+
+// 6. L'admin impose une place
 day = 0;
-fighters = [{ id: 'g' }, { id: 'h' }, { id: 'i' }];
-boards = TR.computeRankings(fighters, [
-  bout('g', 'h', 'a_win', 'ud', '-91kg', 'Pied-Poing'),
-  bout('g', 'i', 'b_win', 'ud', '-91kg', 'Boxe Anglaise')
-]);
-assert.strictEqual(row(boards['Pied-Poing|Homme|-91kg'], 'g').record, '1-0-0');
-assert.strictEqual(row(boards['Boxe Anglaise|Homme|-91kg'], 'g').record, '0-1-0');
+const four = [bout('f0', 'f1', 'a_win', 'ud'), bout('f2', 'f3', 'a_win', 'sd')];
+boards = TR.computeRankings(ids(4), four, [{ fighter_id: 'f3', discipline: 'Boxe Anglaise', sexe: 'Homme', position: 1 }]);
+b = boards[key];
+assert.strictEqual(rank(b, 'f3'), 1, 'place imposee');
+assert.deepStrictEqual(b.map((r) => r.rank), [1, 2, 3, 4]);
+// la place tient quand on retire un compte ferme et qu'on renumerote
+const kept = b.filter((r) => r.fighter.id !== 'f0');
+TR.rankRows(kept);
+assert.strictEqual(kept[0].fighter.id, 'f3');
 
-// 6. P4P (lignes sans echelle) : a la cote, egalite parfaite = meme place
-const p4p = TR.rankRows([
-  { fighter: { id: 'p' }, w: 1, l: 0, d: 0, ud: 1, rating: 1024 },
-  { fighter: { id: 'q' }, w: 1, l: 0, d: 0, ud: 1, rating: 1024 },
-  { fighter: { id: 'r' }, w: 0, l: 1, d: 0, ud: 0, rating: 976 }
+// 7. Les disciplines restent separees
+day = 0;
+boards = TR.computeRankings(ids(3), [
+  bout('f0', 'f1', 'a_win', 'ud', { poids: '-91kg', discipline: 'Pied-Poing' }),
+  bout('f0', 'f2', 'b_win', 'ud', { poids: '-91kg' })
 ]);
-assert.deepStrictEqual(p4p.map((r) => r.rank), [1, 1, 3]);
+assert.strictEqual(row(boards['Pied-Poing|Homme|-91kg'], 'f0').record, '1-0-0');
+assert.strictEqual(row(boards['Boxe Anglaise|Homme|-91kg'], 'f0').record, '0-1-0');
 
-// 7. Historique d'un combattant
+// 8. Egalite parfaite : meme place
+day = 0;
+boards = TR.computeRankings(ids(4), [bout('f0', 'f1', 'a_win', 'ud'), bout('f2', 'f3', 'a_win', 'ud')]);
+assert.strictEqual(rank(boards[key], 'f0'), 1);
+assert.strictEqual(rank(boards[key], 'f2'), 1);
+assert.strictEqual(rank(boards[key], 'f1'), 3);
+
+// 9. Historique d'un combattant
 const fake = bout('a', 'b', 'a_win', 'ud');
 assert.strictEqual(TR.fighterBouts('b', [fake], [{ id: 'a' }, { id: 'b' }])[0].outcome, 'D');
 
-console.log('trophyrec-rank.test.js ok - 10e bat 2e : UD -> ' + rank(afterUD, 'f10') + 'e (perdant ' + rank(afterUD, 'f2') + 'e), MD -> ' + rank(afterMD, 'f10') + 'e, SD -> ' + rank(afterSD, 'f10') + 'e');
+console.log('trophyrec-rank.test.js ok');

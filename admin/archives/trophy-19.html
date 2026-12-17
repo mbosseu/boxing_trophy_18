@@ -15,7 +15,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="/admin.css?v=14">
+    <link rel="stylesheet" href="/admin.css?v=15">
     <link rel="stylesheet" href="/poster.css?v=8">
 </head>
 <body>
@@ -445,6 +445,20 @@
                             <option value="+91kg">+91kg</option>
                         </select>
                     </label>
+                    <label>Niveau de A
+                        <select id="trNiveauA" class="form-select">
+                            <option value="">Non précisé</option>
+                            <option value="Débutant">Débutant</option>
+                            <option value="Intermédiaire">Intermédiaire</option>
+                        </select>
+                    </label>
+                    <label>Niveau de B
+                        <select id="trNiveauB" class="form-select">
+                            <option value="">Non précisé</option>
+                            <option value="Débutant">Débutant</option>
+                            <option value="Intermédiaire">Intermédiaire</option>
+                        </select>
+                    </label>
                     <label>Round de fin
                         <select id="trRound" class="form-select">
                             <option value="">Non précisé</option>
@@ -493,6 +507,38 @@
                     </div>
                     <div id="trGalaSections"></div>
                 </div>
+            </div>
+            <div class="card" id="trRankCard" style="margin-bottom:16px;padding:16px;">
+                <h3>3. Classement : corriger à la main</h3>
+                <p style="font-size:13px;color:var(--text-dim);">Le calcul se fait tout seul (victoire 250 pts en intermédiaire, 100 en débutant, nul à moitié, bonus si on bat un mieux classé). Ici tu peux monter, descendre ou changer un boxeur de catégorie. Une place mise à la main reste jusqu'à ce que tu cliques sur Auto.</p>
+                <div class="filters-bar" style="display:flex;flex-wrap:wrap;gap:8px;align-items:end;margin:8px 0;">
+                    <label>Discipline
+                        <select id="trRankDiscipline" class="form-select">
+                            <option value="Boxe Anglaise">Boxe Anglaise</option>
+                            <option value="Pied-Poing">Pied-Poing</option>
+                        </select>
+                    </label>
+                    <label>Tableau
+                        <select id="trRankSexe" class="form-select">
+                            <option value="Homme">Homme</option>
+                            <option value="Femme">Femme</option>
+                        </select>
+                    </label>
+                    <label>Catégorie
+                        <select id="trRankPoids" class="form-select">
+                            <option value="-60kg">-60kg</option>
+                            <option value="-64kg">-64kg</option>
+                            <option value="-69kg">-69kg</option>
+                            <option value="-75kg">-75kg</option>
+                            <option value="-81kg">-81kg</option>
+                            <option value="-91kg">-91kg</option>
+                            <option value="+91kg">+91kg</option>
+                        </select>
+                    </label>
+                    <button type="button" class="btn btn-outline btn-sm" id="trBackfillLevels">Reprendre les niveaux des inscriptions</button>
+                </div>
+                <p id="trRankStatus" style="font-size:13px;color:var(--text-dim);min-height:1.2em;"></p>
+                <div class="table-wrapper"><table class="data-table"><thead><tr><th>#</th><th>Combattant</th><th>Bilan</th><th>Points</th><th>Niveau</th><th>Actions</th></tr></thead><tbody id="trRankBody"></tbody></table></div>
             </div>
             <div class="card" style="padding:16px;">
                 <h3>3. Coachs (profil combattant)</h3>
@@ -1233,9 +1279,9 @@ create policy "Accès public total" on match_metadata
     <script src="/supabase-config.js"></script>
     <script src="/cloudinary-config.js?v=4"></script>
     <script src="/poster.js?v=11"></script>
-    <script src="/trophyrec.js"></script>
-    <script src="/admin.js?v=32"></script>
-    <script src="/admin-trophyrec.js?v=13"></script>
+    <script src="/trophyrec.js?v=5"></script>
+    <script src="/admin.js?v=33"></script>
+    <script src="/admin-trophyrec.js?v=14"></script>
     <script src="/admin-t19.js?v=10"></script>
 </body>
 </html>

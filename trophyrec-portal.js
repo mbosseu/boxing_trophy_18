@@ -40,8 +40,8 @@
   function empty(text) { return '<p class="rx-empty">' + text + '</p>'; }
 
   /* ───────── Calculs ───────── */
-  function cleanBoards(fighters, bouts) {
-    var boards = TR.computeRankings(fighters, bouts);
+  function cleanBoards(fighters, bouts, overrides) {
+    var boards = TR.computeRankings(fighters, bouts, overrides);
     Object.keys(boards).forEach(function (k) {
       boards[k] = boards[k].filter(function (r) { return r.fighter.account_status !== 'ferme'; });
       TR.rankRows(boards[k]);
@@ -58,8 +58,8 @@
         if (!acc[id]) acc[id] = { fighter: r.fighter, w: 0, l: 0, d: 0, ud: 0, ko: 0, points: 0, rating: 0, lastWinAt: '', best: null };
         var a = acc[id];
         a.w += r.w; a.l += r.l; a.d += r.d; a.ud += r.ud || 0; a.ko = a.ud;
-        // P4P : la meilleure cote du combattant, toutes categories
-        if (r.rating > a.rating) { a.rating = r.rating; a.points = r.points; }
+        // P4P : tous les points du combattant, toutes categories
+        a.points += r.points || 0; a.rating = a.points;
         if (String(r.lastWinAt) > String(a.lastWinAt)) a.lastWinAt = r.lastWinAt;
         if (!a.best || r.rank < a.best.rank) a.best = { key: k, rank: r.rank };
       });
@@ -90,11 +90,11 @@
     var byId = {};
     data.fighters.forEach(function (f) { byId[f.id] = f; });
     var valid = data.bouts.filter(function (b) { return byId[b.fighter_a] && byId[b.fighter_b]; });
-    var boards = cleanBoards(data.fighters, valid);
+    var boards = cleanBoards(data.fighters, valid, data.overrides);
     var dates = valid.map(P.boutDate).filter(Boolean).sort();
     var last = dates[dates.length - 1] || '';
     var prevBouts = valid.filter(function (b) { return P.boutDate(b) && P.boutDate(b) < last; });
-    var prevBoards = prevBouts.length ? cleanBoards(data.fighters, prevBouts) : null;
+    var prevBoards = prevBouts.length ? cleanBoards(data.fighters, prevBouts, data.overrides) : null;
     var sorted = valid.slice().sort(function (x, y) {
       return P.boutDate(y).localeCompare(P.boutDate(x)) || String(y.created_at || '').localeCompare(String(x.created_at || ''));
     });
@@ -197,7 +197,7 @@
       '<a class="rx-star-ph" href="' + link(f) + '">' + (f.photo_url ? '<img src="' + esc(f.photo_url) + '" alt="' + esc(nm(f)) + '" />' : '<span class="tr-gold">' + esc(P.initials(f).toUpperCase()) + '</span>') + '</a>' +
       '<p class="rx-star-name">N°1 toutes catégories</p><p class="rx-star-sub">' + esc(sub) + '</p>' +
       '<div class="rx-star-stats"><div class="w"><b>' + top.w + '</b><span>Victoires</span></div><div class="l"><b>' + top.l + '</b><span>Défaites</span></div>' +
-      '<div><b>' + top.ud + '</b><span>Unanimes</span></div><div><b class="tr-gold">' + top.points + '</b><span>Cote</span></div></div>' +
+      '<div><b>' + top.ud + '</b><span>Unanimes</span></div><div><b class="tr-gold">' + top.points + '</b><span>Points</span></div></div>' +
       '<a class="rx-more" href="' + link(f) + '">Ouvrir sa fiche</a>';
     el.hidden = false;
   }
@@ -288,7 +288,7 @@
   function renderP4PFull() {
     $('rxP4PFull').innerHTML = SEXES.map(function (s) {
       var rows = S.p4p[s[0]];
-      var body = rows.length ? '<div class="tr-table-wrap"><table class="tr-table"><thead><tr><th scope="col">#</th><th scope="col"></th><th scope="col">Combattant</th><th scope="col">Bilan</th><th scope="col" class="hide-m">UD</th><th scope="col" class="num">Cote</th></tr></thead><tbody>' +
+      var body = rows.length ? '<div class="tr-table-wrap"><table class="tr-table"><thead><tr><th scope="col">#</th><th scope="col"></th><th scope="col">Combattant</th><th scope="col">Bilan</th><th scope="col" class="hide-m">UD</th><th scope="col" class="num">Points</th></tr></thead><tbody>' +
         rows.map(function (r) {
           var t = trendOf(r, S.p4pPrev[s[0]]);
           var f = r.fighter;

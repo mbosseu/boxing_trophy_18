@@ -1708,7 +1708,8 @@
             var badge = notes.length ? notes.join(', ') : 'Même poids et niveau';
             return '<div class="swap-item" data-pick-id="' + escapeHtml(String(c.id)) + '">' +
                 '<div><div class="swap-item-name">' + escapeHtml(((c.prenom || '') + ' ' + (c.nom || '')).trim()) + '</div>' +
-                '<div class="swap-item-detail">' + escapeHtml(detail) + ' - ' + escapeHtml(state) + '</div></div>' +
+                '<div class="swap-item-detail">' + escapeHtml(detail) + ' - ' + escapeHtml(state) + '</div>' +
+                (window.TRAdminRank ? '<div class="swap-item-detail">' + window.TRAdminRank.summaryHtml(c) + '</div>' : '') + '</div>' +
                 '<span class="swap-item-detail">' + escapeHtml(badge) + '</span></div>';
         }).join('');
 
@@ -2181,8 +2182,13 @@
         if (f.categoriePoids) bits.push(f.categoriePoids);
         if (f.niveau) bits.push(f.niveau);
         bits.push(f.club || '—');
-        return escapeHtml(bits.join(' - '));
+        var rec = window.TRAdminRank ? window.TRAdminRank.summaryHtml(f) : '';
+        return escapeHtml(bits.join(' - ')) + (rec ? '<br>' + rec : '');
     }
+
+    document.addEventListener('trophyrec:ready', function () {
+        if (matchesContainer && !matchesContainer.hidden) renderMatches();
+    });
 
     function renderMatches() {
         if (matches.length === 0) {

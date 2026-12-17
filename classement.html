@@ -128,7 +128,7 @@
                   <th scope="col"><button type="button" data-sort="record">Bilan</button></th>
                   <th scope="col" class="hide-m"><button type="button" data-sort="koPct">UD</button></th>
                   <th scope="col" class="hide-m">Forme</th>
-                  <th scope="col" class="num"><button type="button" data-sort="points" class="is-sort">Cote</button></th>
+                  <th scope="col" class="num"><button type="button" data-sort="points" class="is-sort">Points</button></th>
                 </tr>
               </thead>
               <tbody></tbody>
@@ -139,13 +139,13 @@
         <aside class="rx-box">
           <h2 class="rx-h">Comment on monte</h2>
           <ul class="tr-rules">
-            <li>Le mieux classé gagne <b>rien ne bouge</b></li>
-            <li>Victoire à l'unanimité (UD) <b>+60 % de l'écart</b></li>
-            <li>Décision majoritaire (MD) <b>+45 % de l'écart</b></li>
-            <li>Décision partagée (SD) <b>+30 % de l'écart</b></li>
-            <li>Match nul <b>+20 % de l'écart</b></li>
+            <li>Victoire en intermédiaire <b>250 pts</b></li>
+            <li>Victoire en débutant <b>100 pts</b></li>
+            <li>Match nul <b>la moitié</b></li>
+            <li>Majoritaire (MD) / partagée (SD) <b>90 % / 80 %</b></li>
+            <li>Tu bats un mieux classé <b>jusqu'à +20 %</b></li>
           </ul>
-          <p class="tr-note" style="margin-top:14px">Exemple : le 10e bat le 2e à l'unanimité, il passe 5e et le perdant 6e. À la majoritaire il ne passe que 6e. Le perdant se place toujours juste en dessous du vainqueur. Tu es classé une seule fois par discipline, dans le poids de ton dernier combat, avec le bilan de tous tes combats de la discipline. La cote (base 1000) sert au P4P : battre plus fort rapporte plus.</p>
+          <p class="tr-note" style="margin-top:14px">Un nul en intermédiaire rapporte plus qu'une victoire en débutant. Une défaite ne rapporte rien. Tu es classé une seule fois par discipline, dans le poids de ton dernier combat, avec tous tes combats de la discipline. L'organisation peut corriger une place ou une catégorie à la main.</p>
         </aside>
       </div>
     </section>
@@ -154,7 +154,7 @@
     <section class="rx-view" data-v="p4p" hidden>
       <div class="rx-view-head">
         <div><p class="tr-cap">Toutes catégories confondues</p><h2 class="tr-h1">Pound for <span class="tr-gold">pound</span></h2></div>
-        <p class="tr-note" style="max-width:42ch">Tous les combats d'un boxeur réunis, anglaise et pied-poing, classés à la cote. La flèche compare avec le classement d'avant le dernier gala.</p>
+        <p class="tr-note" style="max-width:42ch">Tous les combats d'un boxeur réunis, anglaise et pied-poing, classés aux points. La flèche compare avec le classement d'avant le dernier gala.</p>
       </div>
       <div class="rx-two" id="rxP4PFull"></div>
     </section>
@@ -211,9 +211,9 @@
   <script src="/supabase-config.js"></script>
   <script src="/poster.js?v=11"></script>
   <script src="/published-matches.js?v=2"></script>
-  <script src="/trophyrec.js?v=4"></script>
-  <script src="/trophyrec-public.js?v=9"></script>
-  <script src="/trophyrec-portal.js?v=5"></script>
+  <script src="/trophyrec.js?v=5"></script>
+  <script src="/trophyrec-public.js?v=10"></script>
+  <script src="/trophyrec-portal.js?v=6"></script>
   <script src="/smoke.js?v=3" defer></script>
 </body>
 </html>

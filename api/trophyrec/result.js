@@ -60,6 +60,90 @@ module.exports = async function handler(req, res) {
       return json(res, 200, { ok: true });
     }
 
+    if (action === 'rank_override') {
+      // Place ou categorie imposee par l'admin dans le classement d'une discipline
+      const fighterId = String(body.fighter_id || '').trim();
+      const discipline = String(body.discipline || '').trim();
+      const sexe = String(body.sexe || '').trim();
+      if (!fighterId || !discipline || !sexe) return json(res, 400, { error: 'Combattant, discipline et tableau obligatoires' });
+      const position = body.position == null || body.position === '' ? null : Number(body.position);
+      if (position !== null && (!Number.isInteger(position) || position < 1 || position > 500)) {
+        return json(res, 400, { error: 'Place invalide' });
+      }
+      const patch = {
+        categorie_poids: body.categorie_poids ? String(body.categorie_poids).trim() : null,
+        position: position,
+        updated_at: new Date().toISOString(),
+        updated_by: 'trophyrec-admin'
+      };
+      const cur = await supabase.from('trophyrec_rank_overrides').select('id')
+        .eq('fighter_id', fighterId).eq('discipline', discipline).eq('sexe', sexe).is('deleted_at', null).maybeSingle();
+      if (cur.error) throw cur.error;
+      const q = cur.data
+        ? await supabase.from('trophyrec_rank_overrides').update(patch).eq('id', cur.data.id)
+        : await supabase.from('trophyrec_rank_overrides').insert([Object.assign({ fighter_id: fighterId, discipline: discipline, sexe: sexe }, patch)]);
+      if (q.error) throw q.error;
+      return json(res, 200, { ok: true });
+    }
+
+    if (action === 'rank_reset') {
+      const cur = await supabase.from('trophyrec_rank_overrides').select('id')
+        .eq('fighter_id', String(body.fighter_id || '')).eq('discipline', String(body.discipline || ''))
+        .eq('sexe', String(body.sexe || '')).is('deleted_at', null);
+      if (cur.error) throw cur.error;
+      for (const row of cur.data || []) {
+        await archiveAndSoftDelete(supabase, {
+          table: 'trophyrec_rank_overrides',
+          idColumn: 'id',
+          id: row.id,
+          deletedBy: 'trophyrec-admin',
+        });
+      }
+      return json(res, 200, { ok: true, reset: (cur.data || []).length });
+    }
+
+    if (action === 'backfill_levels') {
+      // Niveau de chaque combattant repris de la carte du gala, sinon de son inscription
+      const bq = await supabase.from('trophyrec_bouts').select('id,fighter_a,fighter_b,source_match_id,niveau_a,niveau_b,deleted_at');
+      if (bq.error) throw bq.error;
+      const bouts = (bq.data || []).filter(function (b) { return !b.deleted_at && (!b.niveau_a || !b.niveau_b); });
+      const fq = await supabase.from('trophyrec_fighters').select('id,registration_id');
+      if (fq.error) throw fq.error;
+      const regOf = {};
+      (fq.data || []).forEach(function (f) { regOf[f.id] = f.registration_id || f.id; });
+      const regIds = Array.from(new Set(Object.values(regOf).map(String)));
+      const levelOfReg = {};
+      for (let i = 0; i < regIds.length; i += 200) {
+        const rq = await supabase.from('registrations').select('id,niveau').in('id', regIds.slice(i, i + 200));
+        if (rq.error) throw rq.error;
+        (rq.data || []).forEach(function (r) { if (r.niveau) levelOfReg[String(r.id)] = r.niveau; });
+      }
+      const matchIds = Array.from(new Set(bouts.map(function (b) { return b.source_match_id; }).filter(Boolean)));
+      const matchOf = {};
+      if (matchIds.length) {
+        const mq = await supabase.from('matches').select('id,fighter1,fighter2').in('id', matchIds);
+        if (!mq.error) (mq.data || []).forEach(function (m) { matchOf[String(m.id)] = m; });
+      }
+      const TR = require('../../trophyrec.js');
+      function fromMatch(m, fid) {
+        if (!m) return '';
+        const reg = String(regOf[fid] || fid);
+        const corner = [m.fighter1, m.fighter2].find(function (c) { return c && (String(c.id) === reg || String(c.id) === String(fid)); });
+        return corner ? TR.normLevel(corner.niveau) : '';
+      }
+      let updated = 0;
+      for (const b of bouts) {
+        const m = matchOf[String(b.source_match_id)];
+        const la = b.niveau_a || fromMatch(m, b.fighter_a) || TR.normLevel(levelOfReg[String(regOf[b.fighter_a] || b.fighter_a)]);
+        const lb = b.niveau_b || fromMatch(m, b.fighter_b) || TR.normLevel(levelOfReg[String(regOf[b.fighter_b] || b.fighter_b)]);
+        if ((la || null) === (b.niveau_a || null) && (lb || null) === (b.niveau_b || null)) continue;
+        const up = await supabase.from('trophyrec_bouts').update({ niveau_a: la || null, niveau_b: lb || null }).eq('id', b.id);
+        if (up.error) throw up.error;
+        updated += 1;
+      }
+      return json(res, 200, { ok: true, updated: updated, checked: bouts.length });
+    }
+
     const fighterA = String(body.fighter_a || '').trim();
     const fighterB = String(body.fighter_b || '').trim();
     const result = String(body.result || '').trim();
@@ -88,6 +172,9 @@ module.exports = async function handler(req, res) {
       round: body.round ? Number(body.round) : null,
       bout_date: body.bout_date || new Date().toISOString().slice(0, 10)
     };
+    const TRlib = require('../../trophyrec.js');
+    if (body.niveau_a !== undefined) row.niveau_a = TRlib.normLevel(body.niveau_a) || null;
+    if (body.niveau_b !== undefined) row.niveau_b = TRlib.normLevel(body.niveau_b) || null;
 
     const round = row.round;
     if (round !== null && (!Number.isInteger(round) || round < 1 || round > 12)) {
@@ -111,16 +198,22 @@ module.exports = async function handler(req, res) {
     );
     if (edUp.error) throw edUp.error;
 
-    let q;
-    if (body.id) {
-      // Correction d'un resultat deja saisi
-      q = await supabase.from('trophyrec_bouts').update(row).eq('id', String(body.id));
-    } else if (row.source_match_id) {
-      q = await supabase
-        .from('trophyrec_bouts')
-        .upsert(row, { onConflict: 'edition_id,source_match_id' });
-    } else {
-      q = await supabase.from('trophyrec_bouts').insert([row]);
+    async function writeBout(data) {
+      if (body.id) {
+        // Correction d'un resultat deja saisi
+        return supabase.from('trophyrec_bouts').update(data).eq('id', String(body.id));
+      }
+      if (data.source_match_id) {
+        return supabase.from('trophyrec_bouts').upsert(data, { onConflict: 'edition_id,source_match_id' });
+      }
+      return supabase.from('trophyrec_bouts').insert([data]);
+    }
+    let q = await writeBout(row);
+    // Colonnes niveau_a / niveau_b absentes tant que schema-trophyrec-classement.sql n'est pas passe
+    if (q.error && /niveau_/.test(q.error.message || '')) {
+      delete row.niveau_a;
+      delete row.niveau_b;
+      q = await writeBout(row);
     }
     if (q.error) throw q.error;
 

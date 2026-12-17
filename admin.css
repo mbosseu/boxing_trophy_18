@@ -3040,3 +3040,9 @@ button.match-fighter.empty-slot {
 @media (min-width: 640px) {
   #trFilterPoids, #trFilterName { width: auto; min-width: 180px; }
 }
+
+.fighter-trophyrec{display:inline-block;margin-top:4px;font-size:13px;line-height:1.35;color:var(--text-dim)}
+.fighter-trophyrec b{color:var(--accent,#e8ab36);font-weight:600}
+#trRankBody select{min-height:44px}
+#trRankBody .btn{min-height:44px}
+

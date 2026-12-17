@@ -54,11 +54,16 @@
     var b = await supabaseClient.from('trophyrec_bouts').select('*');
     window.__trCoaches = c.data || [];
     window.__trBouts = (b.data || []).filter(function (row) { return !row.deleted_at; });
+    var ov = await supabaseClient.from('trophyrec_rank_overrides').select('*');
+    window.__trOverrides = ov.error ? [] : (ov.data || []).filter(function (row) { return !row.deleted_at; });
+    window.__trOverridesReady = !ov.error;
     window.__trMatches = await loadGalaMatches();
+    boardsCache = null;
     fillFighterSelects();
     renderCoaches();
     renderBouts();
     renderAccounts();
+    renderRank();
   }
 
   /* ───────── Comptes combattants ───────── */
@@ -431,6 +436,10 @@
     if (m.categoriePoids) document.getElementById('trPoids').value = m.categoriePoids;
     pickFighter(document.getElementById('trFighterA'), m.fighter1);
     pickFighter(document.getElementById('trFighterB'), m.fighter2);
+    if (window.TrophyRec) {
+      document.getElementById('trNiveauA').value = window.TrophyRec.normLevel(m.fighter1 && m.fighter1.niveau);
+      document.getElementById('trNiveauB').value = window.TrophyRec.normLevel(m.fighter2 && m.fighter2.niveau);
+    }
     trGala = gala.id;
     renderBouts();
     document.getElementById('trBoutForm').scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -504,6 +513,7 @@
     set('trBoutId', b.id); set('trFighterA', b.fighter_a); set('trFighterB', b.fighter_b);
     set('trResult', b.result); set('trMethod', /^(ud|md|sd)$/.test(b.method || '') ? b.method : 'ud'); set('trDiscipline', b.discipline);
     set('trSexe', b.sexe); set('trPoids', b.categorie_poids); set('trRound', b.round || '');
+    set('trNiveauA', b.niveau_a || ''); set('trNiveauB', b.niveau_b || '');
     set('trBoutDate', b.bout_date || today()); set('trEdition', b.edition_id || 't20'); set('trMatchId', b.source_match_id || '');
     document.getElementById('trBoutTitle').textContent = 'Corriger le résultat';
     document.getElementById('trBoutSubmit').textContent = 'Enregistrer la correction';
@@ -588,12 +598,225 @@
     });
   }
 
+  /* ───────── Classement : corrections a la main ───────── */
+  var POIDS = ['-60kg', '-64kg', '-69kg', '-75kg', '-81kg', '-91kg', '+91kg'];
+
+  function rankSelection() {
+    var v = function (id) { var el = document.getElementById(id); return el ? el.value : ''; };
+    return { discipline: v('trRankDiscipline'), sexe: v('trRankSexe'), poids: v('trRankPoids') };
+  }
+
+  function overrideOf(fid, s) {
+    return (window.__trOverrides || []).find(function (o) {
+      return o.fighter_id === fid && o.discipline === s.discipline && o.sexe === s.sexe;
+    });
+  }
+
+  function computeBoards() {
+    var TR = window.TrophyRec;
+    if (!TR) return {};
+    var fighters = window.__trFighters || [];
+    var byId = {};
+    fighters.forEach(function (f) { byId[f.id] = f; });
+    var valid = (window.__trBouts || []).filter(function (b) { return byId[b.fighter_a] && byId[b.fighter_b]; });
+    var boards = TR.computeRankings(fighters, valid, window.__trOverrides || []);
+    Object.keys(boards).forEach(function (k) {
+      boards[k] = boards[k].filter(function (r) { return r.fighter.account_status !== 'ferme'; });
+      TR.rankRows(boards[k]);
+    });
+    return boards;
+  }
+
+  function renderRank() {
+    var body = document.getElementById('trRankBody');
+    if (!body) return;
+    var s = rankSelection();
+    var rows = computeBoards()[[s.discipline, s.sexe, s.poids].join('|')] || [];
+    var st = document.getElementById('trRankStatus');
+    if (st && !window.__trOverridesReady) {
+      st.textContent = 'Corrections à la main indisponibles : le script schema-trophyrec-classement.sql doit être passé dans Supabase.';
+    }
+    if (!rows.length) {
+      body.innerHTML = '<tr><td colspan="6" style="color:var(--text-dim);">Personne de classé dans cette catégorie.</td></tr>';
+      return;
+    }
+    body.innerHTML = rows.map(function (r, i) {
+      var f = r.fighter;
+      var tags = [];
+      if (r.forced) tags.push('place mise à la main');
+      if (r.forcedWeight) tags.push('catégorie mise à la main');
+      var cat = '<select class="form-select" data-rank-cat="' + esc(f.id) + '" aria-label="Changer de catégorie" style="min-width:110px;">' +
+        POIDS.map(function (p) { return '<option value="' + p + '"' + (p === s.poids ? ' selected' : '') + '>' + p + '</option>'; }).join('') + '</select>';
+      return '<tr><td><strong>' + r.rank + '</strong></td>' +
+        '<td><strong>' + esc(nameOf(f.id)) + '</strong>' + (tags.length ? '<div style="font-size:12px;color:var(--text-dim);">' + esc(tags.join(', ')) + '</div>' : '') + '</td>' +
+        '<td>' + esc(r.record) + '</td><td>' + r.points + '</td>' +
+        '<td style="font-size:13px;">' + esc(r.inter ? r.inter + ' combat' + (r.inter > 1 ? 's' : '') + ' en intermédiaire' : 'Débutant') + '</td>' +
+        '<td><div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">' +
+        '<button type="button" class="btn btn-outline btn-sm" data-rank-move="up" data-fid="' + esc(f.id) + '" data-rank="' + r.rank + '"' + (i === 0 ? ' disabled' : '') + '>Monter</button>' +
+        '<button type="button" class="btn btn-outline btn-sm" data-rank-move="down" data-fid="' + esc(f.id) + '" data-rank="' + r.rank + '"' + (i === rows.length - 1 ? ' disabled' : '') + '>Descendre</button>' +
+        cat +
+        (r.forced || r.forcedWeight ? '<button type="button" class="btn btn-ghost btn-sm" data-rank-auto="' + esc(f.id) + '">Auto</button>' : '') +
+        '</div></td></tr>';
+    }).join('');
+  }
+
+  async function onRankAction(e) {
+    var s = rankSelection();
+    var st = document.getElementById('trRankStatus');
+    var move = e.target.closest('[data-rank-move]');
+    var auto = e.target.closest('[data-rank-auto]');
+    try {
+      if (move) {
+        var fid = move.getAttribute('data-fid');
+        var cur = Number(move.getAttribute('data-rank'));
+        var pos = move.getAttribute('data-rank-move') === 'up' ? Math.max(1, cur - 1) : cur + 1;
+        var o = overrideOf(fid, s);
+        await api('/api/trophyrec/result', {
+          action: 'rank_override', fighter_id: fid, discipline: s.discipline, sexe: s.sexe,
+          position: pos, categorie_poids: (o && o.categorie_poids) || ''
+        });
+        st.textContent = nameOf(fid) + ' passe ' + pos + (pos === 1 ? 'er' : 'e') + ' en ' + s.poids + '.';
+      } else if (auto) {
+        var aid = auto.getAttribute('data-rank-auto');
+        await api('/api/trophyrec/result', { action: 'rank_reset', fighter_id: aid, discipline: s.discipline, sexe: s.sexe });
+        st.textContent = nameOf(aid) + ' revient au calcul automatique.';
+      } else {
+        return;
+      }
+      await loadLists();
+    } catch (err) {
+      st.textContent = err.message;
+    }
+  }
+
+  async function onRankCategory(e) {
+    var sel = e.target.closest('[data-rank-cat]');
+    if (!sel) return;
+    var s = rankSelection();
+    var fid = sel.getAttribute('data-rank-cat');
+    var st = document.getElementById('trRankStatus');
+    try {
+      await api('/api/trophyrec/result', {
+        action: 'rank_override', fighter_id: fid, discipline: s.discipline, sexe: s.sexe,
+        categorie_poids: sel.value, position: null
+      });
+      st.textContent = nameOf(fid) + ' est maintenant classé en ' + sel.value + '.';
+      await loadLists();
+    } catch (err) {
+      st.textContent = err.message;
+    }
+  }
+
+  function initRank() {
+    ['trRankDiscipline', 'trRankSexe', 'trRankPoids'].forEach(function (id) {
+      var el = document.getElementById(id);
+      if (el) el.addEventListener('change', renderRank);
+    });
+    var body = document.getElementById('trRankBody');
+    if (body) {
+      body.addEventListener('click', onRankAction);
+      body.addEventListener('change', onRankCategory);
+    }
+    var fill = document.getElementById('trBackfillLevels');
+    if (fill) fill.addEventListener('click', async function () {
+      var st = document.getElementById('trRankStatus');
+      fill.disabled = true;
+      try {
+        var r = await api('/api/trophyrec/result', { action: 'backfill_levels' });
+        st.textContent = 'Niveaux repris : ' + r.updated + ' combat' + (r.updated > 1 ? 's' : '') + ' mis à jour.';
+        await loadLists();
+      } catch (err) {
+        st.textContent = err.message;
+      } finally {
+        fill.disabled = false;
+      }
+    });
+  }
+
+  /* Classement et palmares d'un inscrit, pour les cartes d'appariement */
+  var summaryLoading = null;
+  var boardsCache = null;
+
+  function ensureSummaryData() {
+    if (window.__trBouts && window.__trFighters) return Promise.resolve();
+    if (summaryLoading) return summaryLoading;
+    summaryLoading = (async function () {
+      if (typeof supabaseClient === 'undefined' || !supabaseClient) return;
+      try {
+        var r = await api('/api/trophyrec/accounts', { action: 'list' });
+        window.__trFighters = r.accounts || [];
+      } catch (e) {
+        var f = await supabaseClient.from('trophyrec_fighters').select('id,prenom,nom,alias,slug,account_status');
+        window.__trFighters = f.data || [];
+      }
+      var b = await supabaseClient.from('trophyrec_bouts').select('*');
+      window.__trBouts = (b.data || []).filter(function (row) { return !row.deleted_at; });
+      var ov = await supabaseClient.from('trophyrec_rank_overrides').select('*');
+      window.__trOverrides = ov.error ? [] : (ov.data || []).filter(function (row) { return !row.deleted_at; });
+      window.__trOverridesReady = !ov.error;
+    })().then(function () {
+      boardsCache = null;
+      document.dispatchEvent(new CustomEvent('trophyrec:ready'));
+    }).catch(function () {});
+    return summaryLoading;
+  }
+
+  function findFighter(reg) {
+    var list = window.__trFighters || [];
+    if (!reg) return null;
+    var id = String(reg.id || '');
+    var hit = list.find(function (f) { return f.id === id || (f.registration_id && String(f.registration_id) === id); });
+    if (hit) return hit;
+    var mail = String(reg.email || '').trim().toLowerCase();
+    if (mail) {
+      hit = list.find(function (f) { return String(f.email || '').trim().toLowerCase() === mail && f.account_status !== 'ferme'; });
+      if (hit) return hit;
+    }
+    var want = normName((reg.prenom || '') + ' ' + (reg.nom || ''));
+    var same = list.filter(function (f) { return f.account_status !== 'ferme' && normName((f.prenom || '') + ' ' + (f.nom || '')) === want; });
+    return same.length === 1 ? same[0] : null;
+  }
+
+  function summaryHtml(reg) {
+    var TR = window.TrophyRec;
+    if (!TR || !reg) return '';
+    if (!window.__trBouts) { ensureSummaryData(); return ''; }
+    var f = findFighter(reg);
+    if (!f) return '<span class="fighter-trophyrec">Pas encore de combat TrophyRec</span>';
+    var bouts = TR.fighterBouts(f.id, window.__trBouts, window.__trFighters)
+      .sort(function (x, y) { return String(y.bout.bout_date || '').localeCompare(String(x.bout.bout_date || '')); });
+    if (!bouts.length) return '<span class="fighter-trophyrec">Pas encore de combat TrophyRec</span>';
+    if (!boardsCache) boardsCache = computeBoards();
+    var disc = reg.discipline || (bouts[0] && bouts[0].bout.discipline) || '';
+    var spot = null;
+    Object.keys(boardsCache).forEach(function (k) {
+      if (spot || k.split('|')[0] !== disc) return;
+      var row = boardsCache[k].find(function (r) { return r.fighter.id === f.id; });
+      if (row) spot = { key: k, row: row, size: boardsCache[k].length };
+    });
+    var head = spot
+      ? 'N°' + spot.row.rank + '/' + spot.size + ' en ' + spot.key.split('|')[2] + ' · ' + spot.row.record + ' · ' + spot.row.points + ' pts'
+      : 'Bilan ' + bouts.filter(function (h) { return h.outcome === 'V'; }).length + '-' +
+        bouts.filter(function (h) { return h.outcome === 'D'; }).length + '-' +
+        bouts.filter(function (h) { return h.outcome === 'N'; }).length;
+    var last = bouts.slice(0, 3).map(function (h) {
+      var o = h.opponent;
+      return h.outcome + ' ' + [o.prenom, o.nom].filter(Boolean).join(' ') + (h.bout.edition_id ? ' (' + String(h.bout.edition_id).toUpperCase() + ')' : '');
+    }).join(', ');
+    return '<span class="fighter-trophyrec"><b>' + esc(head) + '</b><br>' + esc(last) + '</span>';
+  }
+
+  document.addEventListener('trophyrec:changed', function () { boardsCache = null; });
+
+  window.TRAdminRank = { computeBoards: computeBoards, summaryHtml: summaryHtml, ensure: ensureSummaryData };
+
   function init() {
     initPasswordCapture();
     var tab = document.getElementById('tab-trophyrec');
     if (!tab) return;
     initAccounts();
     initProfileDialog();
+    initRank();
 
     function ensureLists() {
       var panel = document.getElementById('adminPanel');
@@ -646,6 +869,8 @@
             sexe: document.getElementById('trSexe').value,
             categorie_poids: document.getElementById('trPoids').value,
             round: document.getElementById('trRound').value || null,
+            niveau_a: document.getElementById('trNiveauA').value,
+            niveau_b: document.getElementById('trNiveauB').value,
             bout_date: document.getElementById('trBoutDate').value,
             edition_id: document.getElementById('trEdition').value,
             source_match_id: document.getElementById('trMatchId').value.trim() || null,
