@@ -170,7 +170,9 @@ function fillFromTwin(keep, drop) {
   }
   if (!keep.numero_licence && drop.numero_licence) patch.numero_licence = drop.numero_licence;
   if (!keep.licence_gate && drop.licence_gate) patch.licence_gate = drop.licence_gate;
-  ['photo_url', 'discipline', 'categorie_poids', 'date_naissance', 'birthdate', 'sexe', 'alias', 'registration_id', 'gym_other'].forEach(function (key) {
+  ['photo_url', 'discipline', 'categorie_poids', 'date_naissance', 'birthdate', 'sexe', 'alias', 'registration_id', 'gym_other',
+    'height_cm', 'stance', 'coach_id', 'cotisation_season', 'cotisation_paid_at', 'cotisation_order',
+    'certificat_path', 'certificat_name', 'certificat_at'].forEach(function (key) {
     if (!keep[key] && drop[key]) patch[key] = drop[key];
   });
   if ((!keep.gym_id || keep.gym_id === 'autre') && drop.gym_id && drop.gym_id !== 'autre') patch.gym_id = drop.gym_id;
@@ -702,6 +704,26 @@ async function actMergeNameless(supabase, body) {
   return [200, { ok: true, merged: without.length, bouts: moved, keep_id: keep.id }];
 }
 
+/* Fusion demandee par l'organisation : deux fiches de la meme personne, meme avec deux e-mails. */
+async function actMergeInto(supabase, body) {
+  const keepId = String(body.keep_id || '').trim();
+  const dropId = String(body.drop_id || '').trim();
+  if (!keepId || !dropId || keepId === dropId) return [400, { error: 'Deux fiches distinctes requises' }];
+  const q = await supabase.from('trophyrec_fighters').select('*').in('id', [keepId, dropId]);
+  if (q.error) throw q.error;
+  const keep = (q.data || []).find(function (r) { return r.id === keepId && !r.deleted_at; });
+  const drop = (q.data || []).find(function (r) { return r.id === dropId && !r.deleted_at; });
+  if (!keep || !drop) return [404, { error: 'Fiche introuvable' }];
+  const moved = await mergeFighterInto(supabase, keep, drop);
+  const prenom = String(body.prenom || '').trim();
+  const nom = String(body.nom || '').trim();
+  if (prenom && nom) {
+    const up = await supabase.from('trophyrec_fighters').update({ prenom: prenom, nom: nom, updated_at: new Date().toISOString() }).eq('id', keepId);
+    if (up.error) throw up.error;
+  }
+  return [200, { ok: true, bouts: moved, keep_id: keepId }];
+}
+
 async function actSetFrais(supabase, body) {
   const f = await fighterById(supabase, body.id);
   if (!f) return [404, { error: 'Fiche introuvable' }];
@@ -738,6 +760,7 @@ const ADMIN = {
   lock_unpaid: actLockUnpaid,
   remind_fees: actRemindFees,
   merge_nameless: actMergeNameless,
+  merge_into: actMergeInto,
   welcome: actWelcome,
   certificat_url: participant.adminActions.certificat_url
 };
